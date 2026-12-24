@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Career Desk — Christfame</title>
-<meta name="description" content="A personal career desk: remote job matches across website design, social media marketing, automation, AI agents, AI video and book editing, with application tracking and interview prep.">
+<meta name="description" content="A personal career desk: remote job matches open to a Nigeria-based applicant across website design, social media marketing, automation, AI agents, AI video, book editing and procurement/admin, with an AI apply assistant, tracking and interview prep.">
 <style>
   :root{
     --bg:#f5f3ee; --panel:#fffdf9; --ink:#1c1a17; --muted:#6f6a61;
@@ -85,6 +85,26 @@
   footer{color:var(--muted);font-size:.84rem;margin-top:44px;border-top:1px solid var(--line);padding-top:16px}
   .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;transition:transform .25s;z-index:50;font-size:.9rem}
   .toast.show{transform:translateX(-50%) translateY(0)}
+  .pill.elig.good{background:var(--good-soft);color:var(--good)}
+  .pill.elig.warn{background:var(--warn-soft);color:var(--warn)}
+  .pill.elig.bad{background:#fbe7e4;color:#a93226}
+  .custom-box{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);margin:0 0 16px}
+  .custom-box h2{margin:0 0 4px;font-size:1rem}
+  .custom-box p{color:var(--muted);font-size:.88rem;margin:0 0 12px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 6px 5px 12px;font-size:.86rem;font-weight:600;cursor:pointer}
+  .chip.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .chip .n{font-weight:700;opacity:.75;font-size:.78rem}
+  .chip button{border:0;background:none;cursor:pointer;color:inherit;font-weight:800;padding:0 4px;line-height:1}
+  .modal-back{position:fixed;inset:0;background:rgba(28,26,23,.55);z-index:60;display:none;overflow-y:auto;padding:20px 12px}
+  .modal-back.open{display:block}
+  .modal{background:var(--panel);border-radius:20px;max-width:780px;margin:0 auto;padding:24px;box-shadow:var(--shadow)}
+  .modal h2{margin:0 0 2px;font-size:1.3rem}
+  .modal h3{margin:22px 0 8px;font-size:1rem}
+  .modal textarea{width:100%;line-height:1.55}
+  .modal .warnbox{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 14px;font-size:.9rem;font-weight:600;margin:12px 0}
+  .checklist label{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:8px 0;cursor:pointer}
+  .checklist input{margin-top:3px;accent-color:var(--accent)}
   @media (max-width:820px){
     .layout{grid-template-columns:1fr}
     aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px}
@@ -100,7 +120,7 @@
 <div class="layout">
   <aside>
     <div class="brand">Career<span>Desk</span></div>
-    <div class="brand-sub">Remote roles across your six skills, refreshed daily.</div>
+    <div class="brand-sub">Remote roles you can apply to from Nigeria, refreshed daily.</div>
     <nav id="nav" aria-label="Career Desk">
       <button data-view="dashboard" class="active">Dashboard</button>
       <button data-view="jobs">Find jobs</button>
@@ -109,7 +129,7 @@
       <button data-view="interviews">Interviews</button>
       <button data-view="reports">Reports</button>
     </nav>
-    <p class="side-note">Your tracker &amp; profile are saved only in this browser (localStorage) — never uploaded. Nothing is auto-submitted; Apply opens the real posting.</p>
+    <p class="side-note">Your tracker &amp; profile are saved only in this browser (localStorage) — never uploaded. Nothing is auto-submitted — the AI Apply Assistant drafts, you review and send.</p>
   </aside>
 
   <main>
@@ -128,14 +148,29 @@
     <section class="view" id="view-jobs">
       <h1>Find jobs</h1>
       <p class="sub" id="jobsSub">Real remote listings, refreshed daily.</p>
+      <div class="custom-box">
+        <h2>Add a skill or job title to search</h2>
+        <p>Type any skill or role — e.g. <b>procurement assistant</b> — and it instantly searches the current feed. Saved here in your browser.</p>
+        <div class="filters" style="margin:0">
+          <input type="search" id="customTerm" placeholder="e.g. procurement assistant" aria-label="Add a skill or job title" style="flex:1 1 240px">
+          <button class="btn primary" id="addCustomTerm" type="button">Add &amp; search</button>
+        </div>
+        <div class="chips" id="customChips"></div>
+        <p style="margin:12px 0 0">This page can't change the daily feed by itself. If a term finds little here, send it to Muse and it gets added to the daily search:
+          <button class="btn" id="copyCustomTerms" type="button" style="margin-left:6px">Copy message for Muse</button></p>
+      </div>
       <div class="filters">
         <input type="search" id="fSearch" placeholder="Search title, company, keyword…" aria-label="Search jobs">
-        <select id="fCategory" aria-label="Skill category"><option value="">All six skills</option></select>
-        <select id="fEligibility" aria-label="Eligibility">
-          <option value="">Anywhere / any market</option>
-          <option value="worldwide">Open worldwide</option>
-          <option value="high-pay">High-pay markets</option>
-          <option value="other">Other markets</option>
+        <select id="fCategory" aria-label="Skill category"><option value="">All seven skills</option></select>
+        <select id="fEligibility" aria-label="Eligibility from Nigeria">
+          <option value="nigeria" selected>🇳🇬 I can apply from Nigeria (hides US-only)</option>
+          <option value="worldwide">🌍 Worldwide only</option>
+          <option value="africa">🇳🇬 Open to Nigeria/Africa</option>
+          <option value="emea">EMEA (check Nigeria included)</option>
+          <option value="unspecified">Location not stated</option>
+          <option value="us-only">🇺🇸 US only (shown for reference)</option>
+          <option value="other-specific">Specific other countries</option>
+          <option value="all">Show everything, including US-only</option>
         </select>
         <select id="fPay" aria-label="Minimum listed pay">
           <option value="0">Any listed pay</option>
@@ -174,16 +209,22 @@
     <!-- Profile -->
     <section class="view" id="view-profile">
       <h1>My profile</h1>
-      <p class="sub">All optional — fill in what you have now, add your portfolio link when your website is ready. Saved in this browser only.</p>
+      <p class="sub">The AI Apply Assistant drafts from this profile — the fuller it is, the better the drafts. Saved in this browser only.</p>
       <form id="profileForm" class="prep">
-        <label for="pName">Name</label>
+        <label for="pName">Full name <small>— used in your AI-drafted pitches</small></label>
         <input class="wide" id="pName" name="name" placeholder="Your name" autocomplete="name">
         <label for="pHeadline">Headline <small>— one line that sells the mix</small></label>
         <input class="wide" id="pHeadline" name="headline" placeholder="e.g. Digital generalist — websites, social, automation & AI">
         <label for="pPortfolio">Portfolio / website link <small>— add it whenever it's ready</small></label>
         <input class="wide" id="pPortfolio" name="portfolio" type="url" placeholder="https://…">
+        <label for="pLocation">Location</label>
+        <input class="wide" id="pLocation" name="location" placeholder="Nigeria">
         <label>Skills</label>
         <div class="checks" id="pSkills"></div>
+        <label for="pSkillsText">More skills <small>— comma-separated, used by the AI Apply Assistant</small></label>
+        <input class="wide" id="pSkillsText" name="skillsText" placeholder="e.g. WordPress, CapCut, Zapier, procurement, Canva, copy editing">
+        <label for="pExperience">Experience summary <small>— 2–4 sentences the assistant can draw on; only claim what's true</small></label>
+        <textarea class="wide" id="pExperience" name="experience" rows="4" placeholder="e.g. I build WordPress/Webflow sites for small businesses, run social media accounts, and set up Zapier/n8n automations and AI chatbots for clients…"></textarea>
         <label for="pCountries">Target countries / markets</label>
         <input class="wide" id="pCountries" name="countries" placeholder="e.g. Worldwide remote, US, UK, Canada, EU, Gulf">
         <label for="pNotes">Notes <small>— rates, availability, anything to remember</small></label>
@@ -217,13 +258,45 @@
 
     <footer>
       Job listings via <a href="https://himalayas.app">Himalayas</a>,
-      <a href="https://remoteok.com">Remote OK</a> and
-      <a href="https://jobicy.com">Jobicy</a> — always apply on the original posting.
-      Pay and eligibility are shown exactly as each source states them; the match score
-      rewards category fit, worldwide/high-pay eligibility, listed pay and recency.
+      <a href="https://remoteok.com">Remote OK</a>,
+      <a href="https://jobicy.com">Jobicy</a> and
+      <a href="https://remotive.com">Remotive</a> — always apply on the original posting.
+      Eligibility badges are classified from what each source states; EMEA and
+      "not stated" roles still need a check on the posting. The match score rewards
+      category fit, Nigeria-eligible locations, listed pay and recency, and penalises
+      US-only roles. The AI Apply Assistant drafts from your profile for your review —
+      it never submits anything for you.
       <span id="footUpdated"></span>
     </footer>
   </main>
+</div>
+<div class="modal-back" id="applyModal" role="dialog" aria-modal="true" aria-labelledby="applyTitle">
+  <div class="modal">
+    <div class="row"><h2 id="applyTitle">AI Apply Assistant</h2><span class="spacer"></span>
+      <button class="btn" id="applyClose" type="button">✕ Close</button></div>
+    <div class="company" id="applyCompany"></div>
+    <div id="applyWarn"></div>
+    <p class="sub" style="margin:10px 0 0">Drafted from your profile + this posting's keywords. Edit everything, check it's true, then submit it yourself on the application page — nothing is sent automatically.</p>
+
+    <h3>1 · Cover pitch</h3>
+    <textarea id="applyPitch" rows="9" aria-label="Cover pitch draft"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn" data-copy="applyPitch" type="button">Copy pitch</button></div>
+
+    <h3>2 · Tailored CV headline &amp; bullets</h3>
+    <textarea id="applyCv" rows="9" aria-label="Tailored CV draft"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn" data-copy="applyCv" type="button">Copy CV section</button></div>
+
+    <h3>3 · Interview prep for this role</h3>
+    <textarea id="applyPrep" rows="14" aria-label="Interview prep"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn" data-copy="applyPrep" type="button">Copy prep</button></div>
+
+    <h3>4 · Before you submit</h3>
+    <div class="checklist" id="applyChecklist"></div>
+    <div class="row" style="margin-top:18px">
+      <a class="btn primary" id="applyOpen" href="#" target="_blank" rel="noopener">Open application page ↗</a>
+      <button class="btn" id="applyMarkApplied" type="button">✓ Mark as applied</button>
+    </div>
+  </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -236,7 +309,20 @@ const CATEGORIES = [
   ['ai-agents', 'AI Agents'],
   ['ai-video', 'AI Video'],
   ['book-editing', 'Book Editing'],
+  ['procurement-admin', 'Procurement & Admin'],
 ];
+const ELIGIBILITY = {
+  worldwide: ['🌍 Worldwide — open to Nigeria', 'good'],
+  africa: ['🇳🇬 Open to Nigeria/Africa', 'good'],
+  emea: ['EMEA — check Nigeria is included', 'warn'],
+  unspecified: ['Location not stated — check posting', 'warn'],
+  'other-specific': ['Specific countries — check posting', 'bad'],
+  'us-only': ['🇺🇸 US only — likely can\'t apply from Nigeria', 'bad'],
+  // Legacy values from older feeds:
+  'high-pay': ['Specific countries — check posting', 'bad'],
+  other: ['Specific countries — check posting', 'bad'],
+};
+const NIGERIA_OK = ['worldwide', 'africa', 'emea', 'unspecified'];
 const STATUSES = [
   ['saved', 'Waiting on me'],
   ['applied', 'Applied'],
@@ -246,6 +332,7 @@ const STATUSES = [
 ];
 const LS_TRACKER = 'careerDesk.tracker.v1';
 const LS_PROFILE = 'careerDesk.profile.v1';
+const LS_CUSTOM = 'careerDesk.customTerms.v1';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -258,7 +345,12 @@ const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
 let jobsData = { generatedAt: null, jobs: [] };
 let tracker = load(LS_TRACKER, []);   // [{id,title,company,categoryLabel,url,locationLabel,payLabel,status,nextAction,addedAt}]
-let profile = load(LS_PROFILE, { name: '', headline: '', portfolio: '', skills: CATEGORIES.map(c => c[1]), countries: '', notes: '' });
+let profile = Object.assign(
+  { name: '', headline: '', portfolio: '', location: 'Nigeria', skills: CATEGORIES.map(c => c[1]),
+    skillsText: '', experience: '', countries: '', notes: '' },
+  load(LS_PROFILE, {}));
+let customTerms = load(LS_CUSTOM, []);      // ['procurement assistant', ...]
+let activeCustomTerm = '';                  // '' = no custom filter
 
 function toast(msg) {
   const t = $('#toast');
@@ -291,11 +383,10 @@ const isSaved = (id) => tracker.some((t) => t.id === id);
 
 function jobCard(job) {
   const pay = payLabel(job);
-  const elig = job.eligibility === 'worldwide' ? 'Open worldwide'
-    : job.eligibility === 'high-pay' ? 'High-pay market' : '';
+  const [elig, eligClass] = ELIGIBILITY[job.eligibility] || ELIGIBILITY.unspecified;
   return `<article class="card">
     <div class="row"><span class="pill">${esc(job.categoryLabel)}</span>
-      ${elig ? `<span class="pill elig">${elig}</span>` : ''}
+      <span class="pill elig ${eligClass}">${elig}</span>
       <span class="spacer"></span><span class="match" title="${esc((job.matchReasons || []).join(' · '))}">${job.matchScore}% match</span></div>
     <h3>${esc(job.title)}</h3>
     <div class="company">${esc(job.company)}</div>
@@ -310,7 +401,8 @@ function jobCard(job) {
     <div class="reasons">${esc((job.matchReasons || []).join(' · '))}</div>
     <div class="row" style="margin-top:auto">
       <button class="btn ${isSaved(job.id) ? 'saved' : ''}" data-save="${esc(job.id)}">${isSaved(job.id) ? '✓ Saved' : 'Save'}</button>
-      <a class="btn primary" href="${esc(job.applyUrl || job.url)}" target="_blank" rel="noopener">Apply ↗</a>
+      <button class="btn primary" data-ai-apply="${esc(job.id)}">✨ AI Apply</button>
+      <a class="btn" href="${esc(job.applyUrl || job.url)}" target="_blank" rel="noopener">Posting ↗</a>
     </div>
   </article>`;
 }
@@ -339,14 +431,16 @@ function renderDashboard() {
 
   if (profile.name) $('#dashTitle').textContent = `${profile.name.split(' ')[0]}'s career desk`;
   $('#dashSub').textContent = jobsData.generatedAt
-    ? `${jobsData.jobs.length} live matches across your six skills · feed updated ${new Date(jobsData.generatedAt).toLocaleString()}`
+    ? `${jobsData.jobs.length} live matches · ${jobsData.jobs.filter((j) => NIGERIA_OK.includes(j.eligibility)).length} you can apply to from Nigeria (US-only hidden by default) · feed updated ${new Date(jobsData.generatedAt).toLocaleString()}`
     : 'Job feed not loaded yet.';
   $('#dashStats').innerHTML = [
     [waiting, 'Waiting on you'], [applied, 'Applied'], [count('interviewing'), 'Interviewing'],
     [count('offer'), 'Offers'], [sentWeek, 'Sent in last 7 days'], [fresh, 'New this week'],
   ].map(([n, label]) => `<div class="stat"><b>${n}</b><span>${label}</span></div>`).join('');
 
-  const best = jobsData.jobs.filter((j) => !isSaved(j.id)).slice(0, 6);
+  const best = jobsData.jobs
+    .filter((j) => !isSaved(j.id) && NIGERIA_OK.includes(j.eligibility))
+    .slice(0, 6);
   $('#dashBest').innerHTML = best.length ? best.map(jobCard).join('')
     : '';
   if (!best.length) $('#dashBest').innerHTML = emptyJobsHtml('No untouched matches right now — the feed refreshes daily.');
@@ -357,7 +451,8 @@ function renderDashboard() {
         <h3>${esc(t.title)}</h3><div class="company">${esc(t.company)}</div>
         <div class="meta"><span>${esc(t.categoryLabel || '')}</span><span>${esc(t.locationLabel || '')}</span></div>
         <div class="row" style="margin-top:auto">
-          ${t.url ? `<a class="btn primary" href="${esc(t.url)}" target="_blank" rel="noopener">Apply ↗</a>` : ''}
+          ${jobsData.jobs.some((j) => j.id === t.id) ? `<button class="btn primary" data-ai-apply="${esc(t.id)}">✨ AI Apply</button>` : ''}
+          ${t.url ? `<a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">Posting ↗</a>` : ''}
           <button class="btn" data-goto="applications">Open tracker</button>
         </div></article>`).join('')}</div>`
     : '<div class="empty">Nothing waiting. Save a match above and it will show up here.</div>';
@@ -376,24 +471,66 @@ function renderJobs() {
   const sort = $('#fSort').value;
   let list = jobsData.jobs.filter((j) =>
     (!cat || j.category === cat) &&
-    (!elig || j.eligibility === elig) &&
+    (elig === 'all' || (elig === 'nigeria'
+      ? NIGERIA_OK.includes(j.eligibility)
+      : j.eligibility === elig)) &&
     (!minPay || (j.payAnnualUsd || 0) >= minPay) &&
+    (!activeCustomTerm || termMatches(j, activeCustomTerm)) &&
     (!q || `${j.title} ${j.company} ${j.categoryLabel} ${j.excerpt || ''}`.toLowerCase().includes(q)));
   if (sort === 'newest') list = [...list].sort((a, b) => String(b.postedAt).localeCompare(String(a.postedAt)));
   if (sort === 'pay') list = [...list].sort((a, b) => (b.payAnnualUsd || 0) - (a.payAnnualUsd || 0));
 
   $('#jobsSub').textContent = jobsData.generatedAt
-    ? `Real remote listings from Himalayas, Remote OK and Jobicy · updated ${new Date(jobsData.generatedAt).toLocaleString()} · refreshes daily.`
+    ? `Real remote listings from Himalayas, Remote OK, Jobicy and Remotive · updated ${new Date(jobsData.generatedAt).toLocaleString()} · refreshes daily.`
     : 'Real remote listings, refreshed daily.';
   $('#jobsCount').textContent = jobsData.jobs.length
     ? `${list.length} of ${jobsData.jobs.length} matches` +
+      (elig === 'nigeria' ? ' · US-only & country-restricted hidden — change the eligibility filter to see them' : '') +
+      (activeCustomTerm ? ` · custom search: “${activeCustomTerm}”` : '') +
       (minPay ? ' · pay filter uses listed USD pay, annualised' : '')
     : '';
   $('#jobsGrid').innerHTML = list.map(jobCard).join('');
   $('#jobsEmpty').innerHTML = list.length ? ''
     : emptyJobsHtml(jobsData.jobs.length
-        ? 'No matches for those filters — try widening them.'
+        ? (activeCustomTerm
+            ? `No matches for “${activeCustomTerm}” in the current feed yet — copy the message for Muse above to add it to the daily search.`
+            : 'No matches for those filters — try widening them.')
         : 'The job feed is empty right now. It refreshes daily; check back soon.');
+}
+
+/* ---------------- Custom skills ---------------- */
+const termText = (j) =>
+  `${j.title} ${j.company} ${j.categoryLabel} ${(j.tags || []).join(' ')} ${j.excerpt || ''}`.toLowerCase();
+function termMatches(job, term) {
+  const text = termText(job);
+  return term.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
+}
+function renderCustomChips() {
+  const wrap = $('#customChips');
+  if (!customTerms.length) { wrap.innerHTML = ''; return; }
+  wrap.innerHTML =
+    `<span class="chip ${!activeCustomTerm ? 'active' : ''}" data-chip="">All jobs</span>` +
+    customTerms.map((term) => {
+      const n = jobsData.jobs.filter((j) => termMatches(j, term)).length;
+      return `<span class="chip ${activeCustomTerm === term ? 'active' : ''}" data-chip="${esc(term)}" title="Show matches in current feed">
+        ${esc(term)} <span class="n">${n} in feed</span>
+        <button type="button" data-remove-term="${esc(term)}" aria-label="Remove ${esc(term)}">×</button></span>`;
+    }).join('');
+}
+function addCustomTerm() {
+  const input = $('#customTerm');
+  const term = input.value.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!term) return;
+  if (!customTerms.includes(term)) {
+    customTerms.push(term);
+    save(LS_CUSTOM, customTerms);
+  }
+  activeCustomTerm = term;
+  input.value = '';
+  renderCustomChips(); renderJobs();
+  const n = jobsData.jobs.filter((j) => termMatches(j, term)).length;
+  toast(n ? `${n} match${n === 1 ? '' : 'es'} for “${term}” in the current feed`
+          : `No “${term}” matches yet — send it to Muse to add to the daily feed`);
 }
 
 /* ---------------- Tracker ---------------- */
@@ -446,6 +583,9 @@ function renderProfile() {
   f.name.value = profile.name || '';
   f.headline.value = profile.headline || '';
   f.portfolio.value = profile.portfolio || '';
+  f.location.value = profile.location || 'Nigeria';
+  f.skillsText.value = profile.skillsText || '';
+  f.experience.value = profile.experience || '';
   f.countries.value = profile.countries || '';
   f.notes.value = profile.notes || '';
   $('#pSkills').innerHTML = CATEGORIES.map(([, label]) =>
@@ -502,6 +642,14 @@ const PREP = {
     angles: ['Bring a sample edit page showing your eye for structure and voice.',
       'Your edge: you can also build the author site and launch content.'],
   },
+  'procurement-admin': {
+    questions: ['What procurement/admin tools have you used (spreadsheets, ERPs, sourcing platforms)?',
+      'How do you compare suppliers and negotiate pricing or lead times?',
+      'How do you keep purchase orders, invoices and delivery tracking organised?',
+      'Tell me about a time you caught an error in an order or invoice — what did you do?'],
+    angles: ['Show your system: trackers, checklists, follow-up rhythm — reliability is the product.',
+      'Your edge: automation skills mean you can streamline approvals and reporting, not just chase emails.'],
+  },
 };
 const GENERIC_PREP = {
   questions: ['Tell me about yourself and why this role.', 'Why remote, and how do you manage your time across time zones?',
@@ -551,16 +699,180 @@ function renderReports() {
   $('#reportCategories').innerHTML = bars(CATEGORIES.map(([id, label]) =>
     [label, jobsData.jobs.filter((j) => j.category === id).length]));
   const bySource = {};
-  const byElig = { 'Open worldwide': 0, 'High-pay markets': 0, 'Other markets': 0 };
+  const byElig = {};
   for (const j of jobsData.jobs) {
     bySource[j.source] = (bySource[j.source] || 0) + 1;
-    byElig[j.eligibility === 'worldwide' ? 'Open worldwide' : j.eligibility === 'high-pay' ? 'High-pay markets' : 'Other markets']++;
+    const label = (ELIGIBILITY[j.eligibility] || ELIGIBILITY.unspecified)[0];
+    byElig[label] = (byElig[label] || 0) + 1;
   }
   $('#reportSources').innerHTML = bars([...Object.entries(bySource), ...Object.entries(byElig)]);
 }
 
 function renderAll() {
-  renderDashboard(); renderJobs(); renderTracker(); renderInterviews(); renderReports();
+  renderDashboard(); renderCustomChips(); renderJobs(); renderTracker(); renderInterviews(); renderReports();
+}
+
+
+/* ---------------- AI Apply Assistant ----------------
+   Template/keyword-based drafting on this static page: it builds a pitch,
+   CV section and interview prep from the saved profile + the posting's
+   keywords. It never submits anything — the user reviews and sends. */
+const KEYWORD_BANK = [
+  ['wordpress', 'WordPress', 'Build and maintain WordPress sites end to end — pages, plugins, speed and updates'],
+  ['webflow', 'Webflow', 'Design and ship responsive Webflow sites with clean CMS structure'],
+  ['shopify', 'Shopify', 'Set up and customise Shopify stores, product pages and checkout flows'],
+  ['landing page', 'landing pages', 'Design landing pages built to convert visitors into leads and sales'],
+  ['ui', 'UI/UX design', 'Design clean, mobile-first interfaces with a focus on usability'],
+  ['figma', 'Figma', 'Design and prototype interfaces in Figma'],
+  ['seo', 'SEO', 'On-page SEO: keyword-led pages, metadata and internal linking'],
+  ['social media', 'social media management', 'Plan, create and schedule social content that grows reach and engagement'],
+  ['community', 'community management', 'Manage online communities — replies, moderation and engagement'],
+  ['content marketing', 'content marketing', 'Create content that attracts and converts the right audience'],
+  ['email marketing', 'email marketing', 'Write and automate email campaigns and follow-up sequences'],
+  ['copywriting', 'copywriting', 'Write clear, persuasive copy for pages, posts and campaigns'],
+  ['video', 'video editing', 'Edit short-form and long-form video with captions, hooks and pacing that holds attention'],
+  ['motion', 'motion graphics', 'Create motion graphics and animated assets for social and ads'],
+  ['youtube', 'YouTube content', 'Edit and package YouTube videos — cuts, captions, thumbnails, titles'],
+  ['tiktok', 'TikTok/Reels content', 'Produce short-form video optimised for TikTok and Reels'],
+  ['automation', 'workflow automation', 'Automate repetitive workflows so teams save hours every week'],
+  ['zapier', 'Zapier', 'Build Zapier automations connecting forms, CRMs, email and spreadsheets'],
+  ['n8n', 'n8n', 'Build n8n workflows for lead handling, notifications and data sync'],
+  ['make.com', 'Make', 'Build Make scenarios connecting business tools end to end'],
+  ['crm', 'CRM systems', 'Set up and automate CRM pipelines, follow-ups and reporting'],
+  ['ai agent', 'AI agents', 'Build AI agents/chatbots for client support, lead capture and FAQs'],
+  ['chatbot', 'chatbots', 'Deploy chatbots with guardrails and human handoff'],
+  ['prompt', 'prompt engineering', 'Engineer prompts and AI workflows that produce consistent, on-brand output'],
+  ['llm', 'LLM tools', 'Integrate LLM tools into real business workflows'],
+  ['generative ai', 'generative AI', 'Use generative AI tools for content, video and operations'],
+  ['proofread', 'proofreading', 'Proofread manuscripts and documents for grammar, consistency and flow'],
+  ['copy edit', 'copy editing', 'Copy-edit for clarity, voice and correctness'],
+  ['manuscript', 'manuscript editing', 'Edit manuscripts with attention to structure, pacing and voice'],
+  ['publishing', 'publishing workflows', 'Support publishing workflows from draft to final file'],
+  ['ghostwrit', 'ghostwriting', 'Ghostwrite in the author\'s voice with structured outlines'],
+  ['procurement', 'procurement', 'Support procurement: sourcing, supplier comparison, quotes and purchase tracking'],
+  ['purchasing', 'purchasing', 'Handle purchasing admin — orders, invoices and delivery follow-up'],
+  ['virtual assistant', 'virtual assistance', 'Provide reliable virtual assistance across admin, research and coordination'],
+  ['operations', 'operations support', 'Keep operations organised — trackers, follow-ups and reporting'],
+  ['administrative', 'administration', 'Handle administrative work accurately and on schedule'],
+  ['spreadsheet', 'spreadsheets', 'Build and maintain trackers and reports in Excel/Google Sheets'],
+  ['analytics', 'analytics', 'Track and report performance metrics to guide decisions'],
+  ['design', 'digital design', 'Create on-brand digital design assets for web and social'],
+  ['brand', 'brand design', 'Keep brand identity consistent across every touchpoint'],
+];
+
+let applyJob = null;
+
+function profileSkillText() {
+  return `${(profile.skills || []).join(' ')} ${profile.skillsText || ''} ${profile.experience || ''} ${profile.headline || ''}`.toLowerCase();
+}
+
+function generateApplication(job) {
+  const jobText = `${job.title} ${job.categoryLabel} ${(job.tags || []).join(' ')} ${job.excerpt || ''}`.toLowerCase();
+  const mine = profileSkillText();
+  const matched = KEYWORD_BANK.filter(([kw]) => jobText.includes(kw));
+  const owned = matched.filter(([kw, label]) => mine.includes(kw) || mine.includes(label.toLowerCase()));
+  const stretch = matched.filter((m) => !owned.includes(m));
+  const name = profile.name || '[Your name]';
+  const firstName = (profile.name || '').split(' ')[0] || 'there';
+  const location = profile.location || 'Nigeria';
+  const headline = profile.headline ||
+    `${job.categoryLabel} specialist — websites, social media, automation & AI`;
+  const topSkills = [...owned, ...stretch].slice(0, 3).map(([, label]) => label);
+  const skillLine = topSkills.length ? topSkills.join(', ') : job.categoryLabel.toLowerCase();
+  const expSentence = (profile.experience || '').split(/(?<=[.!?])\s/)[0] || '';
+
+  const pitch = [
+    `Hello ${job.company} team,`,
+    '',
+    `I'm applying for the ${job.title} role. I'm a ${headline.charAt(0).toLowerCase() + headline.slice(1)}, based in ${location} and working remotely with clients across time zones.`,
+    expSentence ? `\n${expSentence}` : '',
+    `\nWhat I bring to this role: ${skillLine}. I work fast, communicate clearly in writing, and I care about results you can measure — not just deliverables.`,
+    profile.portfolio ? `\nYou can see my work here: ${profile.portfolio}` : '\n[Add your portfolio link in My profile so it appears here.]',
+    `\nI'd love the chance to show you what I can do for ${job.company}. I'm available to start right away and happy to do a small paid trial task if that helps.`,
+    '',
+    'Thank you for your time,',
+    name,
+  ].filter((l) => l !== '').join('\n');
+
+  const bullets = [];
+  for (const [, label, bullet] of owned) bullets.push(`• ${bullet}.`);
+  for (const [, label, bullet] of stretch) {
+    if (bullets.length >= 6) break;
+    bullets.push(`• ${bullet} — [keep only if true, or reword to your real level].`);
+  }
+  const categoryBullets = {
+    'website-design': '• Design and build fast, mobile-first websites that turn visitors into customers.',
+    'social-media-marketing': '• Grow social accounts with consistent, on-brand content and community engagement.',
+    'automation': '• Connect tools and automate follow-ups so no lead or task falls through the cracks.',
+    'ai-agents': '• Build practical AI agents that answer, qualify and book — with human handoff.',
+    'ai-video': '• Produce scroll-stopping AI-assisted video at volume, on brand and on schedule.',
+    'book-editing': '• Edit manuscripts for structure, clarity and voice while respecting the author.',
+    'procurement-admin': '• Keep procurement and admin organised: quotes, orders, invoices and follow-ups tracked.',
+  };
+  if (categoryBullets[job.category]) bullets.push(categoryBullets[job.category]);
+  bullets.push(`• Remote-first from ${location}: reliable internet, clear written updates, comfortable across time zones.`);
+  const cv = `${name}\n${headline} — tailored for ${job.title} at ${job.company}\n\n` +
+    bullets.slice(0, 6).join('\n') +
+    (profile.portfolio ? `\n\nPortfolio: ${profile.portfolio}` : '');
+
+  const prep = prepFor({ category: job.category });
+  const prepText = [
+    `Interview prep — ${job.title} at ${job.company}`,
+    '',
+    'Likely questions:',
+    ...prep.questions.map((q) => `- ${q}`),
+    '',
+    'What to prepare:',
+    ...prep.angles.map((a) => `- ${a}`),
+    `- A 60-second intro: who you are, your strongest ${job.categoryLabel.toLowerCase()} result, why ${job.company}.`,
+    '- 2–3 work samples or links you can share on the call.',
+    '- Your rate/salary expectation and earliest start date.',
+    '- Confirm the role is open to candidates in Nigeria and how payment/contracting works.',
+    '',
+    'Questions to ask them:',
+    '- What does success in this role look like in the first 90 days?',
+    '- Who would I work with day to day, and how does the team communicate?',
+    '- What tools does the team use, and is there a trial task?',
+    '- What are the next steps and timeline?',
+  ].join('\n');
+
+  return { pitch, cv, prepText };
+}
+
+function openAiApply(id) {
+  const job = jobsData.jobs.find((j) => j.id === id);
+  if (!job) return toast('Job not in the current feed');
+  applyJob = job;
+  const { pitch, cv, prepText } = generateApplication(job);
+  $('#applyTitle').textContent = `✨ AI Apply — ${job.title}`;
+  $('#applyCompany').textContent =
+    `${job.company} · ${job.locationLabel || 'Remote'} · via ${job.source}` +
+    (payLabel(job) ? ` · ${payLabel(job)}` : '');
+  const [eligLabel] = ELIGIBILITY[job.eligibility] || ELIGIBILITY.unspecified;
+  $('#applyWarn').innerHTML = NIGERIA_OK.includes(job.eligibility)
+    ? `<div class="warnbox" style="background:var(--good-soft);color:var(--good)">${esc(eligLabel)}</div>`
+    : `<div class="warnbox">⚠️ ${esc(eligLabel)}. Read the posting's location rules before spending time applying.</div>`;
+  $('#applyPitch').value = pitch;
+  $('#applyCv').value = cv;
+  $('#applyPrep').value = prepText;
+  $('#applyOpen').href = job.applyUrl || job.url;
+  const checks = [
+    'Eligibility checked: this role accepts applicants from Nigeria (or I\'m applying anyway with eyes open)',
+    'Pitch edited in my own words — every claim is true',
+    'CV bullets match my real experience (removed anything I haven\'t done)',
+    profile.portfolio ? 'Portfolio link included and working' : 'Portfolio link added (My profile) or samples attached',
+    'Name, email and contact details correct on the application form',
+    'Submitted on the application page, then marked as applied here',
+  ];
+  $('#applyChecklist').innerHTML = checks.map((c) =>
+    `<label><input type="checkbox"> <span>${esc(c)}</span></label>`).join('');
+  $('#applyModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  $('#applyClose').focus();
+}
+function closeAiApply() {
+  $('#applyModal').classList.remove('open');
+  document.body.style.overflow = '';
 }
 
 /* ---------------- Wiring ---------------- */
@@ -574,6 +886,30 @@ $('#nav').addEventListener('click', (e) => {
 document.addEventListener('click', (e) => {
   const saveBtn = e.target.closest('[data-save]');
   if (saveBtn) toggleSave(saveBtn.dataset.save);
+  const aiBtn = e.target.closest('[data-ai-apply]');
+  if (aiBtn) openAiApply(aiBtn.dataset.aiApply);
+  const chip = e.target.closest('[data-chip]');
+  if (chip && !e.target.closest('[data-remove-term]')) {
+    activeCustomTerm = chip.dataset.chip;
+    renderCustomChips(); renderJobs();
+  }
+  const removeTerm = e.target.closest('[data-remove-term]');
+  if (removeTerm) {
+    customTerms = customTerms.filter((t) => t !== removeTerm.dataset.removeTerm);
+    if (activeCustomTerm === removeTerm.dataset.removeTerm) activeCustomTerm = '';
+    save(LS_CUSTOM, customTerms);
+    renderCustomChips(); renderJobs();
+  }
+  const copyBtn = e.target.closest('[data-copy]');
+  if (copyBtn) {
+    const field = document.getElementById(copyBtn.dataset.copy);
+    if (field) {
+      field.select();
+      navigator.clipboard?.writeText(field.value)
+        .then(() => toast('Copied — paste it into the application'))
+        .catch(() => toast('Selected — press Ctrl/Cmd+C to copy'));
+    }
+  }
   const goto = e.target.closest('[data-goto]');
   if (goto) document.querySelector(`#nav button[data-view="${goto.dataset.goto}"]`)?.click();
   const remove = e.target.closest('[data-remove]');
@@ -599,6 +935,38 @@ document.addEventListener('input', (e) => {
 ['fSearch', 'fCategory', 'fEligibility', 'fPay', 'fSort'].forEach((id) =>
   $('#' + id).addEventListener('input', renderJobs));
 $('#prepSelect').addEventListener('change', renderInterviews);
+$('#addCustomTerm').addEventListener('click', addCustomTerm);
+$('#customTerm').addEventListener('keydown', (e) => { if (e.key === 'Enter') addCustomTerm(); });
+$('#copyCustomTerms').addEventListener('click', async () => {
+  const terms = customTerms.length ? customTerms.join(', ') : '[type a skill above first]';
+  const msg = `Hi Muse, please add these skills/job titles to my Career Desk daily job search: ${terms}. ` +
+    'Prioritise remote roles open to applicants in Nigeria (worldwide/Africa/EMEA), not US-only.';
+  try { await navigator.clipboard.writeText(msg); toast('Message copied — paste it to Muse'); }
+  catch { toast('Copy not available in this browser'); }
+});
+$('#applyClose').addEventListener('click', closeAiApply);
+$('#applyModal').addEventListener('click', (e) => { if (e.target.id === 'applyModal') closeAiApply(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAiApply(); });
+$('#applyMarkApplied').addEventListener('click', () => {
+  if (!applyJob) return;
+  const existing = tracker.find((t) => t.id === applyJob.id);
+  if (existing) {
+    existing.status = 'applied';
+    if (!existing.nextAction) existing.nextAction = 'Follow up in 5–7 days';
+  } else {
+    tracker.unshift({
+      id: applyJob.id, title: applyJob.title, company: applyJob.company,
+      category: applyJob.category, categoryLabel: applyJob.categoryLabel,
+      url: applyJob.applyUrl || applyJob.url, locationLabel: applyJob.locationLabel,
+      payLabel: payLabel(applyJob), status: 'applied',
+      nextAction: 'Follow up in 5–7 days', addedAt: new Date().toISOString(),
+    });
+  }
+  save(LS_TRACKER, tracker);
+  renderAll();
+  toast('Marked as applied — good luck! 🍀');
+  closeAiApply();
+});
 $('#copyPrep').addEventListener('click', async () => {
   const entry = tracker.find((t) => t.id === $('#prepSelect').value);
   if (!entry) return toast('Save a role first');
@@ -626,7 +994,9 @@ $('#profileForm').addEventListener('submit', (e) => {
   const f = e.target;
   profile = {
     name: f.name.value.trim(), headline: f.headline.value.trim(),
-    portfolio: f.portfolio.value.trim(), countries: f.countries.value.trim(),
+    portfolio: f.portfolio.value.trim(), location: f.location.value.trim() || 'Nigeria',
+    skillsText: f.skillsText.value.trim(), experience: f.experience.value.trim(),
+    countries: f.countries.value.trim(),
     notes: f.notes.value.trim(),
     skills: [...document.querySelectorAll('#pSkills input:checked')].map((i) => i.value),
   };
@@ -636,7 +1006,7 @@ $('#profileForm').addEventListener('submit', (e) => {
 });
 
 /* ---------------- Boot ---------------- */
-$('#fCategory').innerHTML = '<option value="">All six skills</option>' +
+$('#fCategory').innerHTML = '<option value="">All seven skills</option>' +
   CATEGORIES.map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
 renderProfile();
 renderAll();

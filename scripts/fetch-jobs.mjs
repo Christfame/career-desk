@@ -2,8 +2,10 @@
 /**
  * Career Desk — daily job refresh.
  *
- * Pulls real remote listings from three public APIs (Himalayas, Remote OK,
- * Jobicy), keeps the ones that match the six skill categories, and writes
+ * Pulls real remote listings from public APIs/feeds (Himalayas, Remote OK,
+ * Jobicy, Remotive, We Work Remotely), keeps the ones that match the seven skill categories, classifies
+ * who can actually apply from Nigeria (worldwide / Africa / EMEA / US-only /
+ * other-specific / unspecified) from what each source states, and writes
  * data/jobs.json. No dependencies; needs Node 18+ (global fetch).
  *
  * Only fields the sources actually provide are kept: pay appears only when a
@@ -83,6 +85,18 @@ const CATEGORIES = [
     ],
   },
   {
+    id: 'procurement-admin',
+    label: 'Procurement & Admin',
+    keywords: [
+      'procurement assistant', 'procurement specialist', 'procurement officer',
+      'procurement coordinator', 'procurement', 'purchasing assistant',
+      'purchasing specialist', 'purchasing', 'virtual assistant',
+      'operations assistant', 'administrative assistant', 'admin assistant',
+      'executive assistant', 'office assistant', 'personal assistant',
+      'sourcing assistant', 'supply chain assistant',
+    ],
+  },
+  {
     id: 'automation',
     label: 'Automation',
     keywords: [
@@ -96,18 +110,48 @@ const CATEGORIES = [
   },
 ];
 
-/** Countries/regions treated as high-pay markets for filtering/scoring. */
-const HIGH_PAY = [
-  'united states', 'usa', 'u.s.', 'united kingdom', 'uk', 'canada',
-  'germany', 'netherlands', 'france', 'ireland', 'switzerland', 'australia',
-  'new zealand', 'singapore', 'united arab emirates', 'uae', 'saudi arabia',
-  'qatar', 'norway', 'sweden', 'denmark', 'finland', 'belgium', 'austria',
-  'luxembourg', 'iceland', 'japan', 'south korea', 'israel', 'spain',
-  'italy', 'portugal', 'europe', 'emea', 'north america',
+/* ------------------------------------------------------------------ */
+/* Eligibility (applying from Nigeria)                                 */
+/* ------------------------------------------------------------------ */
+// Classes: worldwide | africa | emea | us-only | other-specific | unspecified
+// Classified ONLY from what the source states (location field + explicit
+// phrases in the description). Bare "Remote" is unspecified, never assumed
+// worldwide. EMEA/Europe roles may or may not include Nigeria — the UI
+// badges them "check Nigeria is included".
+// Only terms that actually include Nigeria. "South Africa"/"Egypt" alone do
+// NOT make a role open to a Nigeria-based applicant.
+const AFRICA_TERMS = ['nigeria', 'west africa', 'sub saharan', 'lagos', 'abuja'];
+const AFRICA_REGION = /(?<!south )\bafrica\b|\bafrican (candidates|applicants|talent)\b/;
+const EMEA_TERMS = [
+  'emea', 'europe', 'european union', 'eu remote', 'middle east',
+  'western asia', 'gulf region',
 ];
-const WORLDWIDE = [
-  'worldwide', 'anywhere', 'global', 'remote', 'work from anywhere',
-  'fully remote', '',
+const EMEA_COUNTRIES = new Set([
+  'albania','andorra','austria','belarus','belgium','bosnia and herzegovina',
+  'bulgaria','croatia','cyprus','czechia','czech republic','denmark','estonia',
+  'faroe islands','finland','france','germany','gibraltar','greece','guernsey',
+  'hungary','iceland','ireland','isle of man','italy','jersey','kosovo','latvia',
+  'liechtenstein','lithuania','luxembourg','malta','moldova','monaco','montenegro',
+  'netherlands','north macedonia','norway','poland','portugal','romania',
+  'san marino','serbia','slovakia','slovenia','spain','sweden','switzerland',
+  'ukraine','united kingdom','uk','vatican city','holy see','aland islands',
+  'svalbard and jan mayen','united arab emirates','uae','saudi arabia','qatar',
+  'israel','turkey','türkiye','bahrain','kuwait','oman','jordan','lebanon',
+]);
+const US_TERMS = new Set([
+  'united states','usa','us','u s','us only','usa only','united states only',
+  'america','united states of america','remote us','remote usa',
+  'united states remote','us remote',
+]);
+// Phrases strong enough to override a stated location list.
+const WORLDWIDE_OVERRIDE = [
+  'open to candidates worldwide', 'regardless of your current location',
+  'regardless of location', 'anywhere in the world',
+];
+// Weaker phrases: only trusted when the source states no location at all,
+// because "global team"-style copy appears in plenty of US-only postings.
+const WORLDWIDE_PHRASES = [
+  'work from anywhere', 'worldwide', 'globally remote', 'remote worldwide',
 ];
 
 /* ------------------------------------------------------------------ */
@@ -170,14 +214,41 @@ function categorize({ title, tags = [], description = '' }) {
   return best;
 }
 
-function classifyEligibility(locationLabel) {
-  const l = norm(locationLabel);
-  if (WORLDWIDE.some((w) => l === w || l.startsWith('worldwide') || l.includes('anywhere') || l.includes('work from anywhere'))) {
-    return 'worldwide';
+function classifyEligibility(locationLabel, description = '') {
+  const loc = norm(locationLabel || '').trim();
+  const desc = norm(stripHtml(description)).slice(0, 6000);
+  const tokens = loc.split(/[,;|/]+/).map((t) => t.trim()).filter(Boolean);
+
+  // Location field says worldwide/anywhere outright.
+  if (loc.includes('worldwide') || loc.includes('anywhere')) return 'worldwide';
+  // Nigeria / Africa region explicitly named in the location field.
+  if (AFRICA_TERMS.some((t) => loc.includes(t)) || AFRICA_REGION.test(loc)) return 'africa';
+  // Description explicitly overrides its own location list.
+  if (WORLDWIDE_OVERRIDE.some((w) => desc.includes(w))) return 'worldwide';
+  if (/\b(based in|located in|residing in|open to candidates in|hiring in) (nigeria|africa)\b/.test(desc)) {
+    return 'africa';
   }
-  if (HIGH_PAY.some((c) => l.includes(c))) return 'high-pay';
-  // Bare "Remote" with a qualifier we don't recognise: keep as stated.
-  return l.includes('remote') && l.length <= 12 ? 'worldwide' : 'other';
+  // EMEA / Europe region, or a country list that is mostly EMEA countries.
+  if (EMEA_TERMS.some((t) => loc.includes(t))) return 'emea';
+  const emeaCount = tokens.filter((t) => EMEA_COUNTRIES.has(t)).length;
+  if (tokens.length >= 3 && emeaCount >= 3 && emeaCount / tokens.length >= 0.6) return 'emea';
+  if (emeaCount >= 2 && tokens.every((t) => EMEA_COUNTRIES.has(t) || US_TERMS.has(t))) return 'emea';
+  if (/\b(based in|located in|residing in|within) (emea|europe|the eu)\b/.test(desc) &&
+      (!loc || loc === 'remote')) return 'emea';
+  // US-only: every stated location is the US, or the text says so outright.
+  if (tokens.length && tokens.every((t) => US_TERMS.has(t) || t.startsWith('united states') || t === 'remote')) {
+    return 'us-only';
+  }
+  if (/\b(us only|usa only|united states only|must be (based|located) in the (us|usa|united states)|authorized to work in the (us|united states))\b/.test(desc) &&
+      (!loc || loc === 'remote' || tokens.every((t) => US_TERMS.has(t)))) {
+    return 'us-only';
+  }
+  // No location stated: only now trust worldwide wording in the description.
+  if (!loc || ['remote', 'remote job', 'fully remote', 'flexible', 'not stated', 'global'].includes(loc)) {
+    return WORLDWIDE_PHRASES.some((w) => desc.includes(w)) ? 'worldwide' : 'unspecified';
+  }
+  // Named countries/regions that don't include Nigeria/Africa/EMEA-wide.
+  return 'other-specific';
 }
 
 /** Annualised USD figure for the min-pay filter; null when not stated in USD. */
@@ -193,11 +264,21 @@ function annualUsd(min, max, currency, period) {
   return Math.round(v * mult);
 }
 
+const ELIGIBILITY_SCORE = {
+  africa: [20, '🇳🇬 Open to Nigeria/Africa'],
+  worldwide: [18, '🌍 Open worldwide'],
+  emea: [10, 'EMEA — check Nigeria is included'],
+  unspecified: [2, 'Location not stated — check posting'],
+  'other-specific': [-8, 'Specific countries only — check posting'],
+  'us-only': [-22, '🇺🇸 US only — likely can\'t apply from Nigeria'],
+};
+
 function matchScore(job, relevance) {
   const reasons = [`Matches ${job.categoryLabel}`];
   let score = 45 + Math.min(20, Math.round(relevance / 4)); // 45–65 from relevance
-  if (job.eligibility === 'worldwide') { score += 12; reasons.push('Open worldwide'); }
-  else if (job.eligibility === 'high-pay') { score += 10; reasons.push('High-pay market'); }
+  const [delta, label] = ELIGIBILITY_SCORE[job.eligibility] || [0, ''];
+  score += delta;
+  if (label) reasons.push(label);
   if (job.payAnnualUsd) {
     score += job.payAnnualUsd >= 100000 ? 10 : job.payAnnualUsd >= 60000 ? 7 : 4;
     reasons.push('Pay listed');
@@ -205,7 +286,7 @@ function matchScore(job, relevance) {
   const ageDays = job.postedAt ? (Date.now() - Date.parse(job.postedAt)) / 864e5 : 99;
   if (ageDays <= 3) { score += 6; reasons.push('Posted in last 3 days'); }
   else if (ageDays <= 7) { score += 3; reasons.push('Posted this week'); }
-  return { score: Math.min(98, score), reasons };
+  return { score: Math.max(5, Math.min(98, score)), reasons };
 }
 
 async function fetchJson(url) {
@@ -218,8 +299,9 @@ async function fetchJson(url) {
 }
 
 function finish(raw, cat) {
-  const job = { ...raw, category: cat.category, categoryLabel: cat.categoryLabel };
-  job.eligibility = classifyEligibility(job.locationLabel);
+  const { description, ...rest } = raw;
+  const job = { ...rest, category: cat.category, categoryLabel: cat.categoryLabel };
+  job.eligibility = classifyEligibility(job.locationLabel, description || job.excerpt || '');
   job.payAnnualUsd = annualUsd(job.payMin, job.payMax, job.payCurrency, job.payPeriod);
   const { score, reasons } = matchScore(job, cat.relevance);
   job.matchScore = score;
@@ -251,6 +333,7 @@ async function fromRemoteOk() {
       type: '',
       postedAt: r.date || (r.epoch ? new Date(r.epoch * 1000).toISOString() : null),
       excerpt: excerpt(r.description),
+      description: r.description,
       tags: (r.tags || []).slice(0, 6),
       payMin: r.salary_min || null,
       payMax: r.salary_max || null,
@@ -269,7 +352,13 @@ const JOBICY_QUERIES = [
   '"motion designer"', '"youtube editor"', '"copy editor"', 'proofreader',
   '"book editor"', '"developmental editor"', 'ghostwriter',
   '"content editor"', '"ux designer","ui designer"',
+  '"procurement assistant"', '"purchasing assistant"', '"virtual assistant"',
+  '"operations assistant"', '"administrative assistant"', 'procurement',
 ];
+
+// Geo feeds biased toward roles a Nigeria-based applicant can take:
+// anywhere (worldwide) and EMEA/Europe, categorised the same way.
+const JOBICY_GEO_FEEDS = ['anywhere', 'emea', 'europe'];
 
 async function fromJobicy() {
   const seen = new Map();
@@ -283,6 +372,24 @@ async function fromJobicy() {
     for (const r of data.jobs || []) {
       if (seen.has(r.id)) continue;
       seen.set(r.id, r);
+    }
+  }
+  for (const geo of JOBICY_GEO_FEEDS) {
+    let cursor = null;
+    for (let page = 0; page < 3; page++) {
+      const url = `https://jobicy.com/api/jobs?count=50&geo=${geo}` +
+        (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
+      let data;
+      try { data = await fetchJson(url); } catch (e) {
+        console.warn(`  jobicy geo ${geo} failed: ${e.message}`);
+        break;
+      }
+      for (const r of data.jobs || []) {
+        if (seen.has(r.id)) continue;
+        seen.set(r.id, r);
+      }
+      cursor = data.nextCursor;
+      if (!cursor || !data.hasMore) break;
     }
   }
   const jobs = [];
@@ -304,6 +411,7 @@ async function fromJobicy() {
       type: (r.jobType || []).join(', '),
       postedAt: r.pubDate || null,
       excerpt: excerpt(r.jobExcerpt || r.jobDescription),
+      description: r.jobDescription || r.jobExcerpt,
       tags: (r.jobIndustry || []).slice(0, 4),
       payMin: r.salaryMin || null,
       payMax: r.salaryMax || null,
@@ -314,7 +422,7 @@ async function fromJobicy() {
   return jobs;
 }
 
-async function fromHimalayas(pages = 40) {
+async function fromHimalayas(pages = 100) {
   const jobs = [];
   let cursor = null;
   for (let page = 0; page < pages; page++) {
@@ -342,6 +450,7 @@ async function fromHimalayas(pages = 40) {
         type: r.employmentType || '',
         postedAt: r.pubDate ? new Date(r.pubDate * 1000).toISOString() : null,
         excerpt: excerpt(r.excerpt || r.description),
+        description: r.description || r.excerpt,
         tags: (r.parentCategories || []).slice(0, 4),
         payMin: r.minSalary || null,
         payMax: r.maxSalary || null,
@@ -355,6 +464,113 @@ async function fromHimalayas(pages = 40) {
   return jobs;
 }
 
+
+/** Remotive free API: small latest slice, but candidate_required_location
+ *  states eligibility plainly ("Worldwide", "USA", "Europe", ...). */
+async function fromRemotive() {
+  const data = await fetchJson('https://remotive.com/api/remote-jobs');
+  const jobs = [];
+  for (const r of data.jobs || []) {
+    const cat = categorize({
+      title: r.title,
+      tags: r.tags || [],
+      description: r.description,
+    });
+    if (!cat) continue;
+    const salary = String(r.salary || '');
+    const nums = [...salary.matchAll(/\$\s?([\d,.]+)\s?(k)?/gi)]
+      .map((m) => Math.round(parseFloat(m[1].replace(/,/g, '')) * (m[2] ? 1000 : 1)));
+    const annual = nums.length && !/hour|\/hr/i.test(salary);
+    jobs.push(finish({
+      id: `remotive:${r.id}`,
+      title: r.title,
+      company: r.company_name || 'Unknown company',
+      source: 'Remotive',
+      url: r.url,
+      applyUrl: r.url,
+      locationLabel: r.candidate_required_location || 'Remote',
+      type: String(r.job_type || '').replace(/_/g, ' '),
+      postedAt: r.publication_date ? new Date(r.publication_date).toISOString() : null,
+      excerpt: excerpt(r.description),
+      description: r.description,
+      tags: (r.tags || []).slice(0, 6),
+      payMin: annual ? Math.min(...nums) : null,
+      payMax: annual ? Math.max(...nums) : null,
+      payCurrency: annual ? 'USD' : null,
+      payPeriod: annual ? 'annual' : null,
+    }, cat));
+  }
+  return jobs;
+}
+
+
+/** We Work Remotely category RSS feeds. Each item carries a <region> field
+ *  ("Anywhere in the World", "USA Only", "EMEA Only", ...) — exactly the
+ *  eligibility signal a Nigeria-based applicant needs. */
+const WWR_FEEDS = [
+  'remote-design-jobs', 'remote-sales-and-marketing-jobs',
+  'remote-customer-support-jobs', 'remote-programming-jobs',
+  'all-other-remote-jobs',
+];
+
+const xmlTag = (xml, tag) => {
+  const m = xml.match(new RegExp(`<${tag}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${tag}>`));
+  return m ? stripHtml(m[1]) : '';
+};
+
+async function fromWeWorkRemotely() {
+  const jobs = [];
+  const seen = new Set();
+  for (const feed of WWR_FEEDS) {
+    let xml;
+    try {
+      const res = await fetch(`https://weworkremotely.com/categories/${feed}.rss`, {
+        headers: { 'User-Agent': UA },
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      xml = await res.text();
+    } catch (e) {
+      console.warn(`  wwr feed ${feed} failed: ${e.message}`);
+      continue;
+    }
+    for (const item of xml.split('<item>').slice(1)) {
+      const rawTitle = xmlTag(item, 'title');
+      const link = xmlTag(item, 'link') || xmlTag(item, 'guid');
+      if (!rawTitle || !link || seen.has(link)) continue;
+      seen.add(link);
+      // Titles are "Company: Role title".
+      const splitAt = rawTitle.indexOf(': ');
+      const company = splitAt > 0 ? rawTitle.slice(0, splitAt) : 'Unknown company';
+      const title = splitAt > 0 ? rawTitle.slice(splitAt + 2) : rawTitle;
+      const description = xmlTag(item, 'description');
+      const cat = categorize({
+        title,
+        tags: [xmlTag(item, 'category'), xmlTag(item, 'skills')].filter(Boolean),
+        description,
+      });
+      if (!cat) continue;
+      const pubDate = xmlTag(item, 'pubDate');
+      jobs.push(finish({
+        id: `wwr:${link}`,
+        title,
+        company,
+        source: 'We Work Remotely',
+        url: link,
+        applyUrl: link,
+        locationLabel: xmlTag(item, 'region') || 'Remote',
+        type: xmlTag(item, 'type'),
+        postedAt: pubDate ? new Date(pubDate).toISOString() : null,
+        excerpt: excerpt(description),
+        description,
+        tags: [xmlTag(item, 'category')].filter(Boolean),
+        payMin: null, payMax: null, payCurrency: null, payPeriod: null,
+      }, cat));
+    }
+  }
+  return jobs;
+}
+
 /* ------------------------------------------------------------------ */
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
@@ -362,6 +578,8 @@ const SOURCES = [
   ['Himalayas', fromHimalayas],
   ['Remote OK', fromRemoteOk],
   ['Jobicy', fromJobicy],
+  ['Remotive', fromRemotive],
+  ['We Work Remotely', fromWeWorkRemotely],
 ];
 
 async function main() {
@@ -401,18 +619,25 @@ async function main() {
   }
 
   const counts = {};
-  for (const j of jobs) counts[j.category] = (counts[j.category] || 0) + 1;
+  const eligibilityCounts = {};
+  for (const j of jobs) {
+    counts[j.category] = (counts[j.category] || 0) + 1;
+    eligibilityCounts[j.eligibility] = (eligibilityCounts[j.eligibility] || 0) + 1;
+  }
 
   await mkdir(dirname(OUT), { recursive: true });
   await writeFile(OUT, JSON.stringify({
     generatedAt: new Date().toISOString(),
     sources: sourceStatus,
     counts,
+    eligibilityCounts,
     jobs,
   }, null, 2) + '\n');
 
   console.log(`Wrote ${jobs.length} jobs to data/jobs.json`);
   for (const c of CATEGORIES) console.log(`  ${c.label}: ${counts[c.id] || 0}`);
+  console.log('  Eligibility:', Object.entries(eligibilityCounts)
+    .map(([k, v]) => `${k}=${v}`).join(' '));
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
