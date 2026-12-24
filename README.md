@@ -24,17 +24,17 @@ It targets **remote / global roles in well-paying countries** and includes:
 
 ## How the daily refresh works
 
-Job postings are **not a frozen snapshot**. A GitHub Actions workflow
-(`.github/workflows/refresh-and-deploy.yml`) runs every day at
-**06:58 UTC (07:58 WAT)**, and also on every push to `main`:
+Job postings are **not a frozen snapshot**. Every morning, Muse runs the
+refresh and pushes the updated feed to this repo; GitHub Pages then
+redeploys the site from the `main` branch automatically:
 
 1. `scripts/fetch-jobs.mjs` pulls real remote listings from the public
    [Himalayas](https://himalayas.app), [Remote OK](https://remoteok.com) and
    [Jobicy](https://jobicy.com) APIs.
 2. Listings are categorised into the six skills, deduped, and scored
    (category fit + worldwide/high-pay eligibility + listed pay + recency).
-3. The result is written to `data/jobs.json`, committed back to the repo if
-   it changed, and the site is redeployed to GitHub Pages in the same run.
+3. The result is written to `data/jobs.json` and committed to the repo,
+   which triggers a fresh GitHub Pages deployment.
 
 Only data the sources actually provide is shown: pay appears only when a
 posting states it, and location/eligibility is displayed as the source
@@ -53,9 +53,9 @@ clears them.
 If the site isn't live after the first push:
 
 1. Open the repo on GitHub → **Settings** → **Pages**.
-2. Under **Build and deployment → Source**, choose **GitHub Actions**.
-3. Re-run the workflow from the **Actions** tab
-   ("Refresh jobs and deploy Career Desk" → **Run workflow**).
+2. Under **Build and deployment → Source**, choose
+   **Deploy from a branch**.
+3. Choose branch **`main`** and folder **`/ (root)`**, then **Save**.
 
 The site will be published at `https://christfame.github.io/career-desk/`.
 
