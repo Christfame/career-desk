@@ -63,12 +63,15 @@ posting — EMEA does not always include Nigeria). No listings are invented,
 and **nothing is auto-submitted** — the AI Apply Assistant drafts, and
 applications are always reviewed and sent by hand on the original posting.
 
-## Your data stays in your browser
+## Your data: guest mode vs team accounts
 
-The application tracker, profile and custom search terms are stored in
-`localStorage` in the browser you use. They are never uploaded to GitHub or anywhere else — which
-also means they don't sync between devices, and clearing browser data
-clears them.
+In **guest mode**, the application tracker, profile and custom search
+terms are stored in `localStorage` in the browser you use — never
+uploaded, but also not synced between devices. In the **team version**
+(below), a logged-in member's profile, niche and tracker are stored in
+the owner's Supabase project, protected by Row Level Security so each
+member only sees their own data, and they follow the member across
+devices.
 
 ## Enabling GitHub Pages (one-time)
 
@@ -95,3 +98,69 @@ npx serve .
 ```
 
 Then open the printed local URL.
+
+## Team version — accounts for your team (Supabase)
+
+Career Desk can run as a **team tool**: you share one link, each team
+member signs up with their own email (Gmail works) + password, enters
+their own **niche** (what they can do), and then gets job matches,
+an AI Apply Assistant and an application tracker personalised to them.
+Each member only ever sees their own profile and applications.
+
+Accounts and per-user data live in a free [Supabase](https://supabase.com)
+project that **you** own. Until it's connected, the site runs in guest
+mode exactly as before (banner: "Team accounts not connected yet").
+
+### Owner setup (one-time, ~5 minutes)
+
+1. Create a free account at [supabase.com](https://supabase.com) and a new
+   project (any name/region; save the database password it asks for).
+2. In the project, open **SQL Editor → New query**, paste the whole of
+   [`supabase-setup.sql`](supabase-setup.sql), and click **Run**. This
+   creates the `profiles` and `applications` tables with Row Level
+   Security, so every member can only access their own rows.
+3. Open **Project Settings → API** and copy the **Project URL** and the
+   **anon public** key into [`config.js`](config.js) (replace the two
+   `PASTE_…` placeholders), then commit/push. The anon key is public by
+   design and safe in this public repo — **never** put the
+   `service_role` key in `config.js` or anywhere in the repo.
+4. Open **Authentication → Sign In / Providers** and make sure **Email**
+   is enabled (it is by default). Decide whether new members must confirm
+   their email before logging in ("Confirm email" toggle).
+5. Open **Authentication → URL Configuration**: set **Site URL** to
+   `https://christfame.github.io/career-desk/` and add the same URL under
+   **Redirect URLs** (needed for email confirmation, password reset and
+   Google sign-in to return to the site).
+6. Optional — **Continue with Google**: under Authentication → Sign In /
+   Providers, enable **Google** and paste a Google OAuth Client ID/secret
+   (created in Google Cloud Console, with the Supabase callback URL shown
+   on that page as an authorised redirect URI). Until this is done, the
+   Google button shows a friendly "not switched on yet" message and
+   email + password works regardless.
+7. Share the site link with your team. Each person clicks **Create
+   account**, signs up, answers "What can you do? Add your niche", and
+   their dashboard immediately defaults to jobs matched to their niche
+   (Nigeria-eligible foreign remote roles first, US-only hidden).
+   Anyone who used the site as a guest on the same device is offered a
+   one-click import of their guest tracker/profile into their account.
+
+### How matching works per member
+
+The daily job feed (`data/jobs.json`) is shared; personalisation happens
+in the browser. Jobs are scored against the member's niche terms and
+skill categories on top of the existing Nigeria-eligibility scoring, and
+Find jobs gains a "🎯 Matched to my niche" filter (the default once a
+niche is set). The AI Apply Assistant drafts from the logged-in member's
+own profile. Tracker and profile read/write Supabase when logged in and
+fall back to `localStorage` in guest mode.
+
+### Free-tier notes (honest limits)
+
+Supabase's free tier is generous for a small team (database, auth users
+and API requests included), with two things to know: free projects can
+be **paused after a period of inactivity** (roughly a week without API
+traffic — regular team use avoids this, and a paused project can be
+restored from the dashboard), and built-in auth emails (confirmation /
+password reset) are rate-limited and sent from a shared Supabase address
+unless you configure your own SMTP. If the team grows or you need
+guaranteed uptime, the paid tier removes the pausing.
