@@ -1,0 +1,16 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs & local env
+*.log
+.env
+.env.*
+
+# Dependencies (none required, but keep them out if installed locally)
+node_modules/
+
+# NOTE: data/jobs.json is intentionally committed — the daily workflow
+# refreshes it and GitHub Pages serves it.
