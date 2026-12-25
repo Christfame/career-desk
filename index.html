@@ -112,6 +112,19 @@
   .niche-chip{cursor:pointer}
   .niche-chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
   .auth-msg{font-size:.9rem;margin:12px 0 0;min-height:1.2em}
+  .avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--accent-soft);flex:none}
+  .avatar-lg{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid var(--accent-soft)}
+  .avatar-fallback{display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-weight:800}
+  .upload-box{border:1.5px dashed var(--line);border-radius:var(--radius);padding:16px;background:var(--bg)}
+  .upload-box.drag{border-color:var(--accent);background:var(--accent-soft)}
+  .err-text{color:#a93226;font-weight:600;font-size:.9rem}
+  .ok-text{color:var(--good);font-weight:600;font-size:.9rem}
+  .score-ring{font-size:2rem;font-weight:800;color:var(--accent);letter-spacing:-.03em}
+  .skill-chip{display:inline-block;border:1px solid var(--line);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:3px 11px;font-size:.82rem;font-weight:700;margin:0 6px 6px 0}
+  .unfilled{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 14px;font-size:.9rem;font-weight:600;margin:10px 0}
+  .unfilled:empty{display:none}
+  mark.ph{background:var(--warn-soft);color:var(--warn);border-radius:4px;padding:0 3px}
+  @media print{body>*{display:none!important}}
   .auth-msg.err{color:#a93226}.auth-msg.ok{color:var(--good)}
   @media (max-width:820px){
     .layout{grid-template-columns:1fr}
@@ -242,6 +255,38 @@
     <section class="view" id="view-profile">
       <h1>My profile</h1>
       <p class="sub" id="profileSub">The AI Apply Assistant drafts from this profile — the fuller it is, the better the drafts. Saved in this browser only.</p>
+      <div class="custom-box">
+        <h2>Profile picture</h2>
+        <p>Images only — PNG, JPG/JPEG, WebP or GIF, up to 5MB. We shrink it to a small avatar before saving.</p>
+        <div class="row">
+          <span id="avatarPreview"></span>
+          <div>
+            <input type="file" id="avatarInput" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Upload profile picture">
+            <div class="row" style="margin-top:8px">
+              <button class="btn" id="avatarRemove" type="button">Remove picture</button>
+            </div>
+            <p class="err-text" id="avatarMsg" role="status"></p>
+          </div>
+        </div>
+      </div>
+      <div class="custom-box" id="cvBox">
+        <h2>📄 Your CV — upload, analyze, get matched</h2>
+        <p>Upload your CV as <b>PDF, DOCX or TXT</b> (up to 10MB). It's read in your browser, saved to your account (or this browser in guest mode), and used to recommend jobs and to build a tailored CV for each application. Parsing trouble? Paste the CV text below instead.</p>
+        <div class="upload-box" id="cvDrop">
+          <input type="file" id="cvInput" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" aria-label="Upload your CV">
+          <p class="sub" style="margin:8px 0 0" id="cvFileInfo">No CV uploaded yet.</p>
+          <p class="err-text" id="cvMsg" role="status"></p>
+        </div>
+        <label for="cvText">CV text <small>— extracted from your file; edit it here, then save &amp; analyze</small></label>
+        <textarea class="wide" id="cvText" rows="12" placeholder="Your CV text will appear here after upload — or paste it here directly…"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" id="cvSave" type="button">Save CV &amp; analyze</button>
+          <button class="btn" id="cvAnalyze" type="button">🔍 Analyze my CV</button>
+          <button class="btn danger" id="cvRemove" type="button">Remove CV</button>
+        </div>
+        <div id="cvAnalysis" style="margin-top:16px"></div>
+        <div id="cvRecommendations"></div>
+      </div>
       <form id="profileForm" class="prep">
         <label for="pName">Full name <small>— used in your AI-drafted pitches</small></label>
         <input class="wide" id="pName" name="name" placeholder="Your name" autocomplete="name">
@@ -312,19 +357,30 @@
     <div id="applyWarn"></div>
     <p class="sub" style="margin:10px 0 0">Drafted from your profile + this posting's keywords. Edit everything, check it's true, then submit it yourself on the application page — nothing is sent automatically.</p>
 
-    <h3>1 · Cover pitch</h3>
-    <textarea id="applyPitch" rows="9" aria-label="Cover pitch draft"></textarea>
-    <div class="row" style="margin-top:8px"><button class="btn" data-copy="applyPitch" type="button">Copy pitch</button></div>
+    <h3>1 · Application message <small style="color:var(--muted);font-weight:400">(placeholders like {full_name}, {company}, {job_title} are filled automatically)</small></h3>
+    <textarea id="applyPitch" rows="10" aria-label="Application message draft"></textarea>
+    <div class="unfilled" id="pitchUnfilled"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" data-copy="applyPitch" type="button">Copy message</button>
+      <button class="btn" id="pitchTemplate" type="button">Show editable template with {placeholders}</button>
+    </div>
 
-    <h3>2 · Tailored CV headline &amp; bullets</h3>
-    <textarea id="applyCv" rows="9" aria-label="Tailored CV draft"></textarea>
-    <div class="row" style="margin-top:8px"><button class="btn" data-copy="applyCv" type="button">Copy CV section</button></div>
+    <h3>2 · Your tailored CV for this job</h3>
+    <p class="sub" style="margin:0 0 8px" id="cvTailorNote">Built from your uploaded CV + profile, reordered for this posting. Edit it, remove anything untrue, then download and upload it on the application page.</p>
+    <textarea id="applyCv" rows="20" aria-label="Tailored CV draft"></textarea>
+    <div class="unfilled" id="cvUnfilled"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" data-copy="applyCv" type="button">Copy CV</button>
+      <button class="btn" id="cvDownload" type="button">⬇ Download CV (.txt)</button>
+      <button class="btn" id="cvPrint" type="button">🖨 Print / save as PDF</button>
+    </div>
 
     <h3>3 · Interview prep for this role</h3>
     <textarea id="applyPrep" rows="14" aria-label="Interview prep"></textarea>
     <div class="row" style="margin-top:8px"><button class="btn" data-copy="applyPrep" type="button">Copy prep</button></div>
 
-    <h3>4 · Before you submit</h3>
+    <h3>4 · Application pack — before you submit</h3>
+    <p class="sub" style="margin:0 0 8px">Honest note: this website <b>cannot</b> fill in or submit forms on other companies' websites — browsers block that for your security. Your pack is: download the tailored CV above, copy the message, open the application page, upload/paste, review, and submit it yourself. Want hands-on help filling a form? Ask Muse in chat and it can help in the browser with your approval.</p>
     <div class="checklist" id="applyChecklist"></div>
     <div class="row" style="margin-top:18px">
       <a class="btn primary" id="applyOpen" href="#" target="_blank" rel="noopener">Open application page ↗</a>
@@ -406,7 +462,8 @@ let jobsData = { generatedAt: null, jobs: [] };
 let tracker = load(LS_TRACKER, []);   // [{id,title,company,categoryLabel,url,locationLabel,payLabel,status,nextAction,addedAt}]
 let profile = Object.assign(
   { name: '', headline: '', portfolio: '', location: 'Nigeria', skills: CATEGORIES.map(c => c[1]),
-    skillsText: '', experience: '', countries: '', notes: '', nicheTerms: [] },
+    skillsText: '', experience: '', countries: '', notes: '', nicheTerms: [],
+    cvText: '', cvFilename: '', cvUpdatedAt: '', avatarData: '' },
   load(LS_PROFILE, {}));
 let customTerms = load(LS_CUSTOM, []);      // ['procurement assistant', ...]
 let activeCustomTerm = '';                  // '' = no custom filter
@@ -471,9 +528,23 @@ function rowToEntry(r) {
     addedAt: r.created_at || new Date().toISOString(),
   };
 }
+const MAX_CV_CHARS = 60000;      // cap stored CV text (guest localStorage quota)
+const MAX_AVATAR_CHARS = 180000; // resized avatar data URL cap
+function cappedProfile() {
+  return Object.assign({}, profile, {
+    cvText: String(profile.cvText || '').slice(0, MAX_CV_CHARS),
+    avatarData: String(profile.avatarData || '').length <= MAX_AVATAR_CHARS
+      ? (profile.avatarData || '') : '',
+  });
+}
 async function persistProfile() {
-  if (!currentUser || !sb) { save(LS_PROFILE, profile); return; }
-  const { error } = await sb.from('profiles').upsert({
+  profile = cappedProfile();
+  if (!currentUser || !sb) {
+    try { save(LS_PROFILE, profile); }
+    catch (err) { throw new Error('This browser storage is full — remove the CV or picture, or log in to save to your account.'); }
+    return;
+  }
+  const row = {
     user_id: currentUser.id,
     full_name: profile.name || '',
     headline: profile.headline || '',
@@ -481,9 +552,24 @@ async function persistProfile() {
     niche_terms: nicheTerms(),
     experience_summary: profile.experience || '',
     portfolio_url: profile.portfolio || '',
+    cv_text: profile.cvText || '',
+    cv_filename: profile.cvFilename || '',
+    cv_updated_at: profile.cvUpdatedAt || null,
+    avatar_data: profile.avatarData || '',
     updated_at: new Date().toISOString(),
-  }, { onConflict: 'user_id' });
-  if (error) throw error;
+  };
+  const { error } = await sb.from('profiles').upsert(row, { onConflict: 'user_id' });
+  if (!error) return;
+  // If supabase-cv-setup.sql hasn't been run yet, the CV columns don't
+  // exist — save the rest of the profile rather than failing everything.
+  if (/cv_text|cv_filename|cv_updated_at|avatar_data|column/i.test(error.message || '')) {
+    const { cv_text, cv_filename, cv_updated_at, avatar_data, ...base } = row;
+    const retry = await sb.from('profiles').upsert(base, { onConflict: 'user_id' });
+    if (retry.error) throw retry.error;
+    toast('Profile saved, but CV/picture need the one-time database update (supabase-cv-setup.sql) to sync to your account.');
+    return;
+  }
+  throw error;
 }
 async function loadAccountData() {
   if (!currentUser || !sb) return;
@@ -502,6 +588,10 @@ async function loadAccountData() {
       nicheTerms: Array.isArray(prof.niche_terms) ? prof.niche_terms : [],
       experience: prof.experience_summary || '',
       portfolio: prof.portfolio_url || '',
+      cvText: prof.cv_text || profile.cvText || '',
+      cvFilename: prof.cv_filename || '',
+      cvUpdatedAt: prof.cv_updated_at || '',
+      avatarData: prof.avatar_data || profile.avatarData || '',
     });
     if (profile.nicheTerms.length) {
       customTerms = [...new Set([...profile.nicheTerms, ...customTerms])];
@@ -512,6 +602,7 @@ async function loadAccountData() {
   }
   tracker = (apps || []).map(rowToEntry);
   accountReady = true;
+  if (typeof renderCvAnalysis === 'function') renderCvAnalysis();
   if (nicheTerms().length) $('#fMatch').value = 'niche';
   renderProfile();
   renderAll();
@@ -526,7 +617,8 @@ function renderAuth() {
   } else if (currentUser) {
     banner.hidden = true;
     const who = profile.name || currentUser.email || 'Team member';
-    box.innerHTML = `<div class="who">Logged in as<br><b>${esc(who)}</b>${profile.name ? '<br>' + esc(currentUser.email || '') : ''}</div>
+    box.innerHTML = `<div class="row">${avatarHtml(profile.avatarData, who, 'avatar')}
+      <div class="who">Logged in as<br><b>${esc(who)}</b>${profile.name ? '<br>' + esc(currentUser.email || '') : ''}</div></div>
       <button class="btn" id="logoutBtn" type="button">Log out</button>`;
     $('#logoutBtn').addEventListener('click', async () => {
       await sb.auth.signOut();
@@ -902,6 +994,24 @@ function renderProfile() {
   f.notes.value = profile.notes || '';
   $('#pSkills').innerHTML = CATEGORIES.map(([, label]) =>
     `<label><input type="checkbox" value="${esc(label)}" ${(profile.skills || []).includes(label) ? 'checked' : ''}> ${esc(label)}</label>`).join('');
+  renderAvatarPreview();
+  const cvEl = $('#cvText');
+  if (cvEl && document.activeElement !== cvEl) cvEl.value = profile.cvText || '';
+  const info = $('#cvFileInfo');
+  if (info) info.textContent = profile.cvText
+    ? `Saved CV${profile.cvFilename ? ': ' + profile.cvFilename : ''} · ${profile.cvText.length.toLocaleString()} characters${profile.cvUpdatedAt ? ' · updated ' + new Date(profile.cvUpdatedAt).toLocaleString() : ''}`
+    : 'No CV uploaded yet.';
+}
+function avatarHtml(data, name, cls) {
+  if (data && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(data)) {
+    return `<img class="${cls || 'avatar'}" src="${data}" alt="Profile picture">`;
+  }
+  const initial = esc(String(name || '?').trim().charAt(0).toUpperCase() || '?');
+  return `<span class="${cls || 'avatar'} avatar-fallback" aria-hidden="true">${initial}</span>`;
+}
+function renderAvatarPreview() {
+  const el = $('#avatarPreview');
+  if (el) el.innerHTML = avatarHtml(profile.avatarData, profile.name || 'You', 'avatar-lg');
 }
 
 /* ---------------- Interviews ---------------- */
@@ -1078,7 +1188,7 @@ function profileSkillText() {
   return `${(profile.skills || []).join(' ')} ${profile.skillsText || ''} ${profile.experience || ''} ${profile.headline || ''}`.toLowerCase();
 }
 
-function generateApplication(job) {
+function generateApplication(job, opts) {
   const jobText = `${job.title} ${job.categoryLabel} ${(job.tags || []).join(' ')} ${job.excerpt || ''}`.toLowerCase();
   const mine = profileSkillText();
   const matched = KEYWORD_BANK.filter(([kw]) => jobText.includes(kw));
@@ -1093,18 +1203,8 @@ function generateApplication(job) {
   const skillLine = topSkills.length ? topSkills.join(', ') : job.categoryLabel.toLowerCase();
   const expSentence = (profile.experience || '').split(/(?<=[.!?])\s/)[0] || '';
 
-  const pitch = [
-    `Hello ${job.company} team,`,
-    '',
-    `I'm applying for the ${job.title} role. I'm a ${headline.charAt(0).toLowerCase() + headline.slice(1)}, based in ${location} and working remotely with clients across time zones.`,
-    expSentence ? `\n${expSentence}` : '',
-    `\nWhat I bring to this role: ${skillLine}. I work fast, communicate clearly in writing, and I care about results you can measure — not just deliverables.`,
-    profile.portfolio ? `\nYou can see my work here: ${profile.portfolio}` : '\n[Add your portfolio link in My profile so it appears here.]',
-    `\nI'd love the chance to show you what I can do for ${job.company}. I'm available to start right away and happy to do a small paid trial task if that helps.`,
-    '',
-    'Thank you for your time,',
-    name,
-  ].filter((l) => l !== '').join('\n');
+  const filledMsg = fillPlaceholders(MESSAGE_TEMPLATE, placeholderValues(job));
+  const pitch = filledMsg.text;
 
   const bullets = [];
   for (const [, label, bullet] of owned) bullets.push(`• ${bullet}.`);
@@ -1123,9 +1223,9 @@ function generateApplication(job) {
   };
   if (categoryBullets[job.category]) bullets.push(categoryBullets[job.category]);
   bullets.push(`• Remote-first from ${location}: reliable internet, clear written updates, comfortable across time zones.`);
-  const cv = `${name}\n${headline} — tailored for ${job.title} at ${job.company}\n\n` +
-    bullets.slice(0, 6).join('\n') +
-    (profile.portfolio ? `\n\nPortfolio: ${profile.portfolio}` : '');
+  const cvBullets = bullets.slice(0, 6);
+  const tailored = (opts && opts.skipCv) ? { text: '', unfilled: [] } : buildTailoredCv(job);
+  const cv = tailored.text;
 
   const prep = prepFor({ category: job.category });
   const prepText = [
@@ -1148,14 +1248,14 @@ function generateApplication(job) {
     '- What are the next steps and timeline?',
   ].join('\n');
 
-  return { pitch, cv, prepText };
+  return { pitch, cv, prepText, cvBullets, pitchUnfilled: filledMsg.unfilled, cvUnfilled: tailored.unfilled };
 }
 
 function openAiApply(id) {
   const job = jobsData.jobs.find((j) => j.id === id);
   if (!job) return toast('Job not in the current feed');
   applyJob = job;
-  const { pitch, cv, prepText } = generateApplication(job);
+  const { pitch, cv, prepText, pitchUnfilled, cvUnfilled } = generateApplication(job);
   $('#applyTitle').textContent = `✨ AI Apply — ${job.title}`;
   $('#applyCompany').textContent =
     `${job.company} · ${job.locationLabel || 'Remote'} · via ${job.source}` +
@@ -1165,16 +1265,25 @@ function openAiApply(id) {
     ? `<div class="warnbox" style="background:var(--good-soft);color:var(--good)">${esc(eligLabel)}</div>`
     : `<div class="warnbox">⚠️ ${esc(eligLabel)}. Read the posting's location rules before spending time applying.</div>`;
   $('#applyPitch').value = pitch;
+  $('#applyPitch').dataset.template = '';
+  $('#pitchTemplate').textContent = 'Show editable template with {placeholders}';
+  showUnfilled('#pitchUnfilled', pitchUnfilled);
   $('#applyCv').value = cv;
+  showUnfilled('#cvUnfilled', cvUnfilled);
+  $('#cvTailorNote').textContent = profile.cvText
+    ? 'Built from your uploaded CV + profile, reordered for this posting. Edit it, remove anything untrue, then download and upload it on the application page.'
+    : 'No CV uploaded yet — this draft is built from your profile only. Upload your CV in My profile for a much stronger tailored CV.';
   $('#applyPrep').value = prepText;
   $('#applyOpen').href = job.applyUrl || job.url;
   const checks = [
     'Eligibility checked: this role accepts applicants from Nigeria (or I\'m applying anyway with eyes open)',
-    'Pitch edited in my own words — every claim is true',
-    'CV bullets match my real experience (removed anything I haven\'t done)',
+    'Tailored CV downloaded (⬇ above) and every claim in it is true — removed “[keep only if true]” lines I haven\'t done',
+    'Application message copied, placeholders all filled (no {…} left), edited in my own words',
+    'Opened the application page and uploaded the tailored CV file there',
+    'Pasted the message into the cover-letter / “why you” box',
     profile.portfolio ? 'Portfolio link included and working' : 'Portfolio link added (My profile) or samples attached',
     'Name, email and contact details correct on the application form',
-    'Submitted on the application page, then marked as applied here',
+    'Reviewed everything, submitted it myself, then marked as applied here',
   ];
   $('#applyChecklist').innerHTML = checks.map((c) =>
     `<label><input type="checkbox"> <span>${esc(c)}</span></label>`).join('');
@@ -1185,6 +1294,528 @@ function openAiApply(id) {
 function closeAiApply() {
   $('#applyModal').classList.remove('open');
   document.body.style.overflow = '';
+}
+
+
+/* ---------------- CV upload, analyzer, placeholders, avatar ----------------
+   Everything runs in the browser. PDF/DOCX parsers load lazily from pinned
+   CDNs only when a file is chosen. Analysis is dictionary/keyword-based
+   (no live LLM on this static page) and never invents experience. */
+const MAX_CV_BYTES = 10 * 1024 * 1024;
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const IMAGE_TYPES = {
+  'image/png': ['png'], 'image/jpeg': ['jpg', 'jpeg'],
+  'image/webp': ['webp'], 'image/gif': ['gif'],
+};
+const CV_TYPES = {
+  'application/pdf': ['pdf'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['docx'],
+  'text/plain': ['txt'],
+};
+const fileExt = (name) => String(name || '').toLowerCase().split('.').pop();
+
+function validateImageFile(file) {
+  if (!file) return { ok: false, error: 'No file chosen.' };
+  const ext = fileExt(file.name);
+  const typeOk = !!IMAGE_TYPES[file.type];
+  const extOk = Object.values(IMAGE_TYPES).flat().includes(ext);
+  if (!typeOk || !extOk) {
+    return { ok: false, error: `“${file.name}” is not an image. Profile pictures must be PNG, JPG/JPEG, WebP or GIF — other file types are not accepted.` };
+  }
+  if (file.size > MAX_AVATAR_BYTES) {
+    return { ok: false, error: `That image is ${(file.size / 1048576).toFixed(1)}MB — the limit is 5MB. Please choose a smaller image.` };
+  }
+  return { ok: true };
+}
+function validateCvFile(file) {
+  if (!file) return { ok: false, error: 'No file chosen.' };
+  const ext = fileExt(file.name);
+  if (!['pdf', 'docx', 'txt'].includes(ext)) {
+    return { ok: false, error: `“${file.name}” can't be read as a CV here. Please upload a PDF, DOCX or TXT file — or paste your CV text in the box below.` };
+  }
+  if (file.size > MAX_CV_BYTES) {
+    return { ok: false, error: `That CV file is ${(file.size / 1048576).toFixed(1)}MB — the limit is 10MB.` };
+  }
+  return { ok: true, ext };
+}
+
+/* Broad skills dictionary: [match phrases, display label, niche term] */
+const SKILLS_DICTIONARY = [
+  [['website design', 'web design', 'web designer'], 'Website design', 'website design'],
+  [['wordpress'], 'WordPress', 'website design'],
+  [['webflow'], 'Webflow', 'website design'],
+  [['shopify'], 'Shopify', 'website design'],
+  [['wix'], 'Wix', 'website design'],
+  [['html', 'css'], 'HTML/CSS', 'website design'],
+  [['javascript'], 'JavaScript', 'website design'],
+  [['ui/ux', 'ux design', 'ui design', 'figma'], 'UI/UX & Figma', 'website design'],
+  [['landing page'], 'Landing pages', 'website design'],
+  [['seo'], 'SEO', 'social media marketing'],
+  [['social media'], 'Social media marketing', 'social media marketing'],
+  [['community management', 'community manager'], 'Community management', 'social media marketing'],
+  [['content creation', 'content creator', 'content marketing'], 'Content creation', 'social media marketing'],
+  [['copywriting', 'copywriter'], 'Copywriting', 'copywriting'],
+  [['email marketing', 'mailchimp', 'newsletter'], 'Email marketing', 'social media marketing'],
+  [['canva'], 'Canva', 'graphic design'],
+  [['graphic design', 'photoshop', 'illustrator'], 'Graphic design', 'graphic design'],
+  [['branding', 'brand identity'], 'Branding', 'graphic design'],
+  [['automation', 'workflow automation'], 'Automation', 'automation'],
+  [['zapier'], 'Zapier', 'automation'],
+  [['n8n'], 'n8n', 'automation'],
+  [['make.com', 'integromat'], 'Make', 'automation'],
+  [['crm', 'hubspot', 'salesforce', 'gohighlevel'], 'CRM', 'automation'],
+  [['ai agent', 'ai agents', 'agentic'], 'AI agents', 'AI agents'],
+  [['chatbot', 'chatbots'], 'Chatbots', 'AI agents'],
+  [['prompt engineering', 'prompt engineer'], 'Prompt engineering', 'AI agents'],
+  [['openai', 'chatgpt', 'llm', 'generative ai'], 'Generative AI / LLMs', 'AI agents'],
+  [['ai video', 'runway', 'heygen', 'synthesia'], 'AI video', 'AI video'],
+  [['video editing', 'video editor', 'premiere', 'capcut', 'after effects', 'davinci'], 'Video editing', 'AI video'],
+  [['motion graphics', 'animation'], 'Motion graphics', 'AI video'],
+  [['youtube'], 'YouTube', 'AI video'],
+  [['tiktok', 'reels', 'short-form'], 'TikTok / Reels', 'AI video'],
+  [['book editing', 'developmental editing'], 'Book editing', 'book editing'],
+  [['copy editing', 'copy editor', 'copyedit'], 'Copy editing', 'book editing'],
+  [['proofreading', 'proofreader'], 'Proofreading', 'book editing'],
+  [['ghostwriting', 'ghostwriter'], 'Ghostwriting', 'book editing'],
+  [['manuscript'], 'Manuscript editing', 'book editing'],
+  [['publishing', 'kindle', 'kdp'], 'Publishing / KDP', 'book editing'],
+  [['procurement'], 'Procurement', 'procurement assistant'],
+  [['purchasing'], 'Purchasing', 'procurement assistant'],
+  [['supplier', 'vendor management', 'sourcing'], 'Supplier sourcing', 'procurement assistant'],
+  [['purchase order', 'invoicing', 'invoice'], 'Orders & invoicing', 'procurement assistant'],
+  [['virtual assistant', 'virtual assistance'], 'Virtual assistance', 'virtual assistant'],
+  [['operations assistant', 'operations support', 'operations manager'], 'Operations support', 'virtual assistant'],
+  [['administrative', 'admin assistant', 'executive assistant'], 'Administration', 'virtual assistant'],
+  [['data entry'], 'Data entry', 'data entry'],
+  [['excel', 'google sheets', 'spreadsheet'], 'Excel / Google Sheets', 'data entry'],
+  [['customer support', 'customer service', 'help desk', 'zendesk', 'intercom'], 'Customer support', 'customer support'],
+  [['project management', 'trello', 'asana', 'clickup', 'notion', 'monday.com'], 'Project management tools', 'virtual assistant'],
+  [['slack', 'microsoft teams', 'zoom'], 'Remote collaboration tools', 'virtual assistant'],
+  [['google workspace', 'microsoft office', 'ms office'], 'Google Workspace / MS Office', 'virtual assistant'],
+  [['analytics', 'google analytics'], 'Analytics', 'social media marketing'],
+  [['sales', 'lead generation', 'cold outreach'], 'Sales / lead generation', 'social media marketing'],
+  [['bookkeeping', 'quickbooks', 'accounting'], 'Bookkeeping', 'procurement assistant'],
+  [['research'], 'Research', 'virtual assistant'],
+  [['translation', 'transcription'], 'Translation / transcription', 'virtual assistant'],
+];
+
+function detectSkills(text) {
+  const t = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9+#./ -]+/g, ' ') + ' ';
+  const found = [];
+  for (const [phrases, label, niche] of SKILLS_DICTIONARY) {
+    const hits = phrases.filter((ph) => t.includes(ph)).length;
+    if (hits) found.push({ label, niche, hits });
+  }
+  return found.sort((a, b) => b.hits - a.hits);
+}
+
+function analyzeCv(text) {
+  const raw = String(text || '');
+  const t = raw.toLowerCase();
+  const skills = detectSkills(raw);
+  const yearsMatch = t.match(/(\d{1,2})\+?\s*(?:years?|yrs?)\b[^.\n]{0,40}experience/) ||
+    t.match(/experience[^.\n]{0,40}?(\d{1,2})\+?\s*(?:years?|yrs?)/);
+  const years = yearsMatch ? Number(yearsMatch[1]) : null;
+  const yearRange = t.match(/\b(20\d{2})\s*[-–—]\s*(20\d{2}|present|current)\b/g) || [];
+  const roles = (raw.match(/\b(manager|designer|editor|assistant|specialist|developer|marketer|consultant|freelancer|coordinator|executive|writer|analyst)\b/gi) || []).length;
+  const quantified = (raw.match(/\d+\s*(%|percent|clients?|projects?|customers?|sales|leads|followers|subscribers|videos?|websites?|books?|manuscripts?|orders?)/gi) || []).length;
+  const checks = {
+    summary: /\b(summary|profile|about me|objective)\b/.test(t) || raw.trim().length > 400,
+    contact: /[^\s@]+@[^\s@]+\.[^\s@]+/.test(raw) || /(\+?\d[\d\s-]{7,}\d)/.test(raw),
+    portfolio: /https?:\/\/|www\.|portfolio|behance|dribbble|github|linkedin/.test(t),
+    quantified: quantified >= 2,
+    experienceSection: /\b(experience|employment|work history|career)\b/.test(t) || yearRange.length > 0,
+    skillsSection: /\b(skills|competencies|tools|expertise)\b/.test(t) || skills.length >= 5,
+    education: /\b(education|degree|university|bsc|ba\b|hnd|ond|certificat)/.test(t),
+  };
+  const strengths = [];
+  const gaps = [];
+  if (skills.length >= 8) strengths.push(`Strong skill coverage — ${skills.length} recognised skills detected.`);
+  else if (skills.length >= 4) strengths.push(`${skills.length} recognised skills detected.`);
+  if (years) strengths.push(`States ${years}+ years of experience.`);
+  if (quantified >= 2) strengths.push(`Includes ${quantified} quantified results (numbers recruiters love).`);
+  if (checks.portfolio) strengths.push('Includes a portfolio/profile link.');
+  if (yearRange.length) strengths.push(`Dated roles found (${yearRange.length} date range${yearRange.length === 1 ? '' : 's'}).`);
+  if (!checks.summary) gaps.push('No clear summary/profile section — add 2–3 lines at the top selling your mix.');
+  if (!checks.contact) gaps.push('No email/phone found — recruiters must be able to reach you.');
+  if (!checks.portfolio) gaps.push('No portfolio or profile link — add your website/LinkedIn/work samples.');
+  if (!checks.quantified) gaps.push('Few quantified results — add numbers (clients served, % growth, hours saved).');
+  if (!checks.experienceSection) gaps.push('No clear experience section or dated roles.');
+  if (!checks.skillsSection) gaps.push('No clear skills section — list your tools and skills explicitly.');
+  if (!checks.education) gaps.push('No education/certification section found (add it if you have one).');
+  if (skills.length < 4) gaps.push('Few recognised skills detected — name your tools explicitly (e.g. WordPress, Zapier, CapCut).');
+  let score = 0;
+  score += Math.min(35, skills.length * 4);
+  score += Object.values(checks).filter(Boolean).length * 7;
+  score += Math.min(10, quantified * 3);
+  if (years) score += 6;
+  score = Math.max(5, Math.min(100, score));
+  return { skills, years, roles, quantified, checks, strengths, gaps, score,
+           wordCount: raw.trim() ? raw.trim().split(/\s+/).length : 0 };
+}
+
+function cvJobRecommendations(analysis, jobs, limit) {
+  const labels = analysis.skills.map((s) => s.label.toLowerCase());
+  const niches = [...new Set(analysis.skills.map((s) => s.niche))];
+  return (jobs || [])
+    .filter((j) => NIGERIA_OK.includes(j.eligibility))
+    .map((job) => {
+      const text = termText(job);
+      const matched = analysis.skills.filter((s) =>
+        text.includes(s.label.toLowerCase().split(' / ')[0]) ||
+        nicheScore(job, [s.niche]) >= 20);
+      const why = [...new Set(matched.map((s) => s.label))].slice(0, 4);
+      const cvScore = matched.length * 25 + nicheScore(job, niches) + (job.matchScore || 0) / 5;
+      return { job, why, cvScore };
+    })
+    .filter((r) => r.why.length > 0)
+    .sort((a, b) => b.cvScore - a.cvScore)
+    .slice(0, limit || 6);
+}
+
+/* ---- Placeholders ---- */
+function placeholderValues(job) {
+  const email = (typeof currentUser !== 'undefined' && currentUser?.email) ||
+    (String(profile.cvText || '').match(/[^\s@]+@[^\s@]+\.[^\s@]+/) || [''])[0];
+  const jobText = job ? termText(job) : '';
+  const topSkills = detectSkills(profile.cvText || '')
+    .sort((a, b) => (jobText.includes(b.label.toLowerCase().split(' / ')[0]) ? 1 : 0) -
+                    (jobText.includes(a.label.toLowerCase().split(' / ')[0]) ? 1 : 0))
+    .slice(0, 5).map((s) => s.label);
+  return {
+    full_name: profile.name || '',
+    first_name: (profile.name || '').split(' ')[0] || '',
+    email,
+    location: profile.location || 'Nigeria',
+    portfolio: profile.portfolio || '',
+    headline: profile.headline || '',
+    skills: topSkills.length ? topSkills.join(', ')
+      : [profile.skillsText, ...(profile.skills || [])].filter(Boolean).join(', '),
+    niche: nicheTerms().join(', '),
+    experience: (profile.experience || '').split(/(?<=[.!?])\s/)[0] ||
+      extractCvBullets(profile.cvText)[0] ||
+      `I specialise in ${job?.categoryLabel?.toLowerCase() || 'digital work'} and deliver reliable, measurable results for remote clients.`,
+    job_title: job?.title || '',
+    company: job?.company || '',
+    category: job?.categoryLabel || '',
+  };
+}
+function fillPlaceholders(template, values) {
+  const unfilled = [];
+  const text = String(template || '').replace(/\{([a-z_]+)\}/gi, (m, key) => {
+    const v = values[String(key).toLowerCase()];
+    if (v) return v;
+    unfilled.push(key.toLowerCase());
+    return m; // leave visible so it can't be sent by accident unnoticed
+  });
+  return { text, unfilled: [...new Set(unfilled)] };
+}
+const MESSAGE_TEMPLATE = [
+  'Hello {company} team,',
+  '',
+  "I'm {full_name}, applying for the {job_title} role. I'm based in {location} and work remotely with clients across time zones.",
+  '',
+  '{experience}',
+  '',
+  'My strongest relevant skills: {skills}. I work fast, communicate clearly in writing, and focus on results you can measure.',
+  '',
+  'Portfolio: {portfolio}',
+  '',
+  "I'd love the chance to show what I can do for {company}. I'm available to start right away and happy to do a small paid trial task if that helps.",
+  '',
+  'Thank you for your time,',
+  '{full_name}',
+  '{email}',
+].join('\n');
+
+/* ---- Tailored CV from uploaded CV ---- */
+function extractCvBullets(cvText) {
+  return String(cvText || '')
+    .split(/\n+/)
+    .map((l) => l.replace(/^[\s•\-*·▪◦]+/, '').trim())
+    .filter((l) => l.length >= 30 && l.length <= 240)
+    .filter((l) => !/^(summary|profile|experience|education|skills|contact|references)\b/i.test(l))
+    .filter((l) => !l.includes('@') && (l.match(/,/g) || []).length < 5);
+}
+function buildTailoredCv(job) {
+  const values = placeholderValues(job);
+  const jobText = `${job.title} ${job.categoryLabel} ${(job.tags || []).join(' ')} ${job.excerpt || ''}`.toLowerCase();
+  const analysis = analyzeCv(profile.cvText || '');
+  const relevantSkills = analysis.skills
+    .filter((s) => jobText.includes(s.label.toLowerCase().split(' / ')[0]) ||
+                   nicheScore(job, [s.niche]) >= 20)
+    .map((s) => s.label);
+  const allSkills = [...new Set([...relevantSkills,
+    ...analysis.skills.map((s) => s.label),
+    ...(profile.skillsText || '').split(',').map((x) => x.trim()).filter(Boolean)])].slice(0, 14);
+  const keywords = KEYWORD_BANK.filter(([kw]) => jobText.includes(kw)).map(([kw]) => kw);
+  const bullets = extractCvBullets(profile.cvText)
+    .map((b) => ({ b, s: keywords.filter((k) => b.toLowerCase().includes(k)).length +
+                        relevantSkills.filter((sk) => b.toLowerCase().includes(sk.toLowerCase().split(' / ')[0])).length }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 8)
+    .map(({ b }) => '• ' + b.replace(/\.$/, '') + '.');
+  const gen = generateApplication(job, { skipCv: true });
+  const suggested = gen.cvBullets || [];
+  const headline = profile.headline ||
+    `${job.categoryLabel} specialist — tailored for ${job.title} at ${job.company}`;
+  const summary = values.experience ||
+    `${headline}. Based in ${values.location}, working remotely across time zones` +
+    (relevantSkills.length ? `, with strengths in ${relevantSkills.slice(0, 4).join(', ')}.` : '.');
+  const lines = [
+    '{full_name}',
+    headline,
+    '{location} · {email}' + (values.portfolio ? ' · {portfolio}' : ''),
+    '',
+    'SUMMARY',
+    summary,
+    '',
+    'CORE SKILLS',
+    allSkills.length ? allSkills.join(' · ') : '{skills}',
+    '',
+    `EXPERIENCE — most relevant to ${job.title} at ${job.company}`,
+    ...(bullets.length ? bullets : ['[Upload your CV in My profile and your real experience bullets will be reordered here automatically.]']),
+  ];
+  const extra = suggested.filter((b) => !bullets.some((x) => x.toLowerCase().includes(b.slice(2, 40).toLowerCase())));
+  if (extra.length) {
+    lines.push('', 'SUGGESTED ADDITIONS — only keep what is true:',
+      ...extra.slice(0, 4).map((b) => b.includes('[keep only if true') ? b : b + ' [keep only if true]'));
+  }
+  if (!values.portfolio) lines.push('', '[Add your portfolio link in My profile — recruiters click it.]');
+  return fillPlaceholders(lines.join('\n'), values);
+}
+
+/* ---- File parsing (lazy CDN) ---- */
+const loadedScripts = {};
+function loadScriptOnce(src) {
+  if (!loadedScripts[src]) {
+    loadedScripts[src] = new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = src; el.onload = resolve;
+      el.onerror = () => reject(new Error('Could not load the file reader — check your connection, or paste your CV text instead.'));
+      document.head.appendChild(el);
+    });
+  }
+  return loadedScripts[src];
+}
+async function parseCvFile(file) {
+  const ext = fileExt(file.name);
+  if (ext === 'txt') return await file.text();
+  if (ext === 'docx') {
+    await loadScriptOnce('https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js');
+    const buf = await file.arrayBuffer();
+    const result = await window.mammoth.extractRawText({ arrayBuffer: buf });
+    return result.value || '';
+  }
+  if (ext === 'pdf') {
+    await loadScriptOnce('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
+    const pdfjs = window.pdfjsLib;
+    pdfjs.GlobalWorkerOptions.workerSrc =
+      'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjs.getDocument({ data: buf }).promise;
+    let text = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      text += content.items.map((it) => it.str).join(' ') + '\n';
+    }
+    return text;
+  }
+  throw new Error('Unsupported CV file type.');
+}
+function resizeImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = 256;
+        const scale = Math.min(1, size / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      } catch (err) { URL.revokeObjectURL(url); reject(err); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url);
+      reject(new Error('That file could not be read as an image. Please choose a PNG, JPG/JPEG, WebP or GIF.')); };
+    img.src = url;
+  });
+}
+
+/* ---- Analyzer UI ---- */
+function renderCvAnalysis() {
+  const wrap = $('#cvAnalysis');
+  const recWrap = $('#cvRecommendations');
+  if (!wrap) return;
+  const text = ($('#cvText')?.value || profile.cvText || '').trim();
+  if (!text) {
+    wrap.innerHTML = '<div class="empty">Upload or paste your CV above, then tap <b>Analyze my CV</b> — you\'ll get a score, detected skills, gaps to fix, and jobs recommended for your CV.</div>';
+    if (recWrap) recWrap.innerHTML = '';
+    return;
+  }
+  const a = analyzeCv(text);
+  wrap.innerHTML = `<div class="prep">
+    <div class="row"><span class="score-ring">${a.score}/100</span>
+      <div><b>CV score</b><br><span class="sub" style="margin:0">${a.wordCount.toLocaleString()} words${a.years ? ` · ${a.years}+ years stated` : ''} · ${a.skills.length} skills detected</span></div></div>
+    <h3 style="margin:16px 0 6px">Detected skills</h3>
+    <div>${a.skills.length ? a.skills.map((s) => `<span class="skill-chip">${esc(s.label)}</span>`).join('') : '<span class="sub">None recognised yet — name your tools explicitly.</span>'}</div>
+    ${a.skills.length ? '<div class="row" style="margin-top:8px"><button class="btn primary" id="cvAddNiche" type="button">＋ Add these skills to my niche</button></div>' : ''}
+    ${a.strengths.length ? `<h3 style="margin:16px 0 6px">Strengths</h3><ul>${a.strengths.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${a.gaps.length ? `<h3 style="margin:16px 0 6px">Fix these gaps</h3><ul>${a.gaps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="ok-text">No major gaps found — solid CV. 🎉</p>'}
+  </div>`;
+  const recs = cvJobRecommendations(a, jobsData.jobs, 6);
+  if (recWrap) {
+    recWrap.innerHTML = recs.length
+      ? `<h2>🎯 Recommended jobs for your CV</h2>
+         <p class="sub">Ranked by overlap between your CV skills and each posting (Nigeria-eligible only).</p>
+         <div class="grid">${recs.map(({ job, why }) =>
+           jobCard(job).replace('</article>',
+             `<div class="reasons">Matches your CV: ${esc(why.join(', '))}</div></article>`)).join('')}</div>`
+      : '<div class="empty" style="margin-top:14px">No strong CV matches in the current feed yet — it refreshes daily, and adding your skills to your niche helps.</div>';
+  }
+  const addBtn = $('#cvAddNiche');
+  if (addBtn) addBtn.addEventListener('click', async () => {
+    const terms = [...new Set(a.skills.map((s) => s.niche))];
+    profile.nicheTerms = [...new Set([...nicheTerms(), ...terms])];
+    customTerms = [...new Set([...profile.nicheTerms, ...customTerms])];
+    save(LS_CUSTOM, customTerms);
+    try { await persistProfile(); toast('Skills added to your niche 🎯'); }
+    catch (err) { toast('Could not save niche: ' + (err.message || err)); }
+    renderProfile(); renderAuth(); renderAll(); renderCvAnalysis();
+  });
+}
+
+async function saveCvFromUi(analyzeAfter) {
+  const text = ($('#cvText')?.value || '').trim();
+  if (!text) { $('#cvMsg').textContent = 'Upload a CV file or paste your CV text first.'; return false; }
+  profile.cvText = text.slice(0, MAX_CV_CHARS);
+  profile.cvUpdatedAt = new Date().toISOString();
+  try {
+    await persistProfile();
+    $('#cvMsg').className = 'ok-text';
+    $('#cvMsg').textContent = currentUser ? 'CV saved to your account ✓' : 'CV saved in this browser ✓';
+  } catch (err) {
+    $('#cvMsg').className = 'err-text';
+    $('#cvMsg').textContent = 'Could not save CV: ' + (err.message || err);
+    return false;
+  }
+  renderProfile();
+  if (analyzeAfter) renderCvAnalysis();
+  return true;
+}
+
+function wireCvUi() {
+  const cvInput = $('#cvInput');
+  if (!cvInput) return;
+  const handleCvFile = async (file) => {
+    const msg = $('#cvMsg');
+    const check = validateCvFile(file);
+    if (!check.ok) { msg.className = 'err-text'; msg.textContent = check.error; return; }
+    msg.className = 'ok-text'; msg.textContent = `Reading ${file.name}…`;
+    try {
+      const text = (await parseCvFile(file)).replace(/\n{3,}/g, '\n\n').trim();
+      if (text.length < 80) throw new Error('Very little text could be read from that file (it may be a scanned image). Please paste your CV text in the box below instead.');
+      profile.cvFilename = file.name;
+      $('#cvText').value = text.slice(0, MAX_CV_CHARS);
+      msg.textContent = `Read ${file.name} ✓ — check the text below, then Save CV & analyze.`;
+      await saveCvFromUi(true);
+    } catch (err) {
+      msg.className = 'err-text';
+      msg.textContent = 'Could not read that CV: ' + (err.message || err) + ' You can paste the CV text below instead.';
+    }
+  };
+  cvInput.addEventListener('change', () => { if (cvInput.files[0]) handleCvFile(cvInput.files[0]); });
+  const drop = $('#cvDrop');
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('drag'); }));
+  drop.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f) handleCvFile(f); });
+  $('#cvSave').addEventListener('click', () => saveCvFromUi(true));
+  $('#cvAnalyze').addEventListener('click', renderCvAnalysis);
+  $('#cvRemove').addEventListener('click', async () => {
+    profile.cvText = ''; profile.cvFilename = ''; profile.cvUpdatedAt = '';
+    $('#cvText').value = '';
+    try { await persistProfile(); toast('CV removed'); }
+    catch (err) { toast('Could not remove CV: ' + (err.message || err)); }
+    renderProfile(); renderCvAnalysis();
+  });
+  const avatarInput = $('#avatarInput');
+  avatarInput.addEventListener('change', async () => {
+    const file = avatarInput.files[0];
+    const msg = $('#avatarMsg');
+    const check = validateImageFile(file);
+    if (!check.ok) { msg.className = 'err-text'; msg.textContent = check.error; avatarInput.value = ''; return; }
+    try {
+      profile.avatarData = await resizeImageFile(file);
+      await persistProfile();
+      msg.className = 'ok-text'; msg.textContent = 'Profile picture saved ✓';
+      renderAvatarPreview(); renderAuth();
+    } catch (err) {
+      msg.className = 'err-text'; msg.textContent = err.message || String(err);
+    }
+    avatarInput.value = '';
+  });
+  $('#avatarRemove').addEventListener('click', async () => {
+    profile.avatarData = '';
+    try { await persistProfile(); toast('Profile picture removed'); }
+    catch (err) { toast('Could not remove picture: ' + (err.message || err)); }
+    renderAvatarPreview(); renderAuth();
+  });
+  // Tailored CV download / print / template toggle (apply modal)
+  $('#cvDownload').addEventListener('click', () => {
+    const name = (profile.name || 'CV').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-');
+    const company = (applyJob?.company || 'role').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-');
+    const blob = new Blob([$('#applyCv').value], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name}-CV-${company}.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('Tailored CV downloaded — upload it on the application page');
+  });
+  $('#cvPrint').addEventListener('click', () => {
+    const w = window.open('', '_blank');
+    if (!w) return toast('Pop-up blocked — allow pop-ups to print/save as PDF');
+    const body = esc($('#applyCv').value).replace(/\n/g, '<br>');
+    w.document.write(`<!doctype html><html><head><title>${esc(profile.name || 'CV')} — CV</title>
+      <style>body{font:14px/1.6 Georgia,serif;max-width:720px;margin:40px auto;padding:0 24px;color:#1c1a17;white-space:normal}
+      @media print{body{margin:0}}</style></head><body>${body}
+      <script>window.onload=()=>window.print()<\/script></body></html>`);
+    w.document.close();
+  });
+  $('#pitchTemplate').addEventListener('click', () => {
+    const field = $('#applyPitch');
+    if (field.dataset.template === '1') {
+      const filled = fillPlaceholders(field.value, placeholderValues(applyJob));
+      field.value = filled.text; field.dataset.template = '';
+      showUnfilled('#pitchUnfilled', filled.unfilled);
+      $('#pitchTemplate').textContent = 'Show editable template with {placeholders}';
+    } else {
+      field.value = MESSAGE_TEMPLATE; field.dataset.template = '1';
+      showUnfilled('#pitchUnfilled', []);
+      $('#pitchTemplate').textContent = 'Fill placeholders now';
+      toast('Edit the template, then tap “Fill placeholders now”');
+    }
+  });
+  $('#applyPitch').addEventListener('input', () => {
+    if ($('#applyPitch').dataset.template === '1') return;
+    const left = [...$('#applyPitch').value.matchAll(/\{([a-z_]+)\}/gi)].map((m) => m[1].toLowerCase());
+    showUnfilled('#pitchUnfilled', [...new Set(left)]);
+  });
+  $('#applyCv').addEventListener('input', () => {
+    const left = [...$('#applyCv').value.matchAll(/\{([a-z_]+)\}/gi)].map((m) => m[1].toLowerCase());
+    showUnfilled('#cvUnfilled', [...new Set(left)]);
+  });
+}
+function showUnfilled(sel, unfilled) {
+  const el = $(sel);
+  if (!el) return;
+  el.textContent = unfilled.length
+    ? `⚠️ Unfilled placeholders: ${unfilled.map((u) => '{' + u + '}').join(', ')} — add them in My profile or type over them before sending.`
+    : '';
 }
 
 /* ---------------- Wiring ---------------- */
@@ -1404,6 +2035,10 @@ $('#importGuest').addEventListener('click', async () => {
       name: profile.name || gp.name || '', headline: profile.headline || gp.headline || '',
       portfolio: profile.portfolio || gp.portfolio || '',
       experience: profile.experience || gp.experience || '',
+      cvText: profile.cvText || gp.cvText || '',
+      cvFilename: profile.cvFilename || gp.cvFilename || '',
+      cvUpdatedAt: profile.cvUpdatedAt || gp.cvUpdatedAt || '',
+      avatarData: profile.avatarData || gp.avatarData || '',
       nicheTerms: [...new Set([...nicheTerms(), ...(gp.nicheTerms || [])])],
     });
     await persistProfile();
@@ -1420,6 +2055,8 @@ $('#importGuest').addEventListener('click', async () => {
 $('#fCategory').innerHTML = '<option value="">All seven skills</option>' +
   CATEGORIES.map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
 renderProfile();
+wireCvUi();
+renderCvAnalysis();
 renderAll();
 initAuth();
 fetch('data/jobs.json', { cache: 'no-cache' })
@@ -1428,7 +2065,7 @@ fetch('data/jobs.json', { cache: 'no-cache' })
     jobsData = { generatedAt: data.generatedAt || null, jobs: Array.isArray(data.jobs) ? data.jobs : [] };
     $('#footUpdated').textContent = jobsData.generatedAt
       ? `Feed last refreshed ${new Date(jobsData.generatedAt).toLocaleString()}.` : '';
-    renderAll();
+    renderAll(); renderCvAnalysis();
   })
   .catch(() => { jobsData = { generatedAt: null, jobs: [] }; renderAll(); });
 </script>

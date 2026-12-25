@@ -6,7 +6,8 @@
 -- It is safe to run more than once.
 --
 -- Creates:
---   profiles      — one row per team member (niche, headline…)
+--   profiles      — one row per team member (niche, headline, CV text,
+--                   profile picture…)
 --   applications  — each member's saved/applied tracker
 -- Row Level Security is ON for both: a logged-in member can
 -- only read/write their OWN rows (auth.uid() = user_id).
@@ -22,6 +23,10 @@ create table if not exists public.profiles (
   niche_terms        text[] not null default '{}',
   experience_summary text not null default '',
   portfolio_url      text not null default '',
+  cv_text            text not null default '',
+  cv_filename        text not null default '',
+  cv_updated_at      timestamptz,
+  avatar_data        text not null default '',
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now()
 );

@@ -26,13 +26,28 @@ includes:
 - **Add a skill or job title** — type any term (e.g. "procurement assistant")
   to instantly search the current feed; terms persist as removable chips.
   New terms can be copied into a message to Muse to add to the daily feed.
-- **✨ AI Apply Assistant** — per job, drafts a tailored cover pitch, CV
-  headline + bullets and interview prep from your profile and the posting's
-  keywords, with copy buttons and a pre-submit checklist. It drafts for your
-  review; it never submits anything.
+- **✨ AI Apply Assistant** — per job, drafts an application message and a
+  **full tailored CV** (from your uploaded CV + profile, reordered for the
+  posting) plus interview prep, with copy buttons, CV download (.txt),
+  print/save-as-PDF and an "application pack" checklist. Message/CV
+  templates support `{placeholders}` (`{full_name}`, `{company}`,
+  `{job_title}`, `{portfolio}`…) that are filled automatically, with any
+  unfilled ones flagged. It drafts for your review; it never submits
+  anything, and it cannot fill forms on other companies' sites (browsers
+  block that) — you upload/paste the pack yourself.
 - **My applications** — tracker with statuses and next actions
 - **My profile** — name, headline, location (Nigeria), skills, experience
   summary and portfolio link; feeds the AI Apply Assistant
+- **CV upload + AI CV Analyzer** — upload a CV (PDF/DOCX/TXT, parsed in the
+  browser with PDF.js/mammoth from pinned CDNs, or paste the text). The
+  analyzer scores it, detects skills, flags gaps (summary, contact,
+  portfolio link, quantified results…) and recommends Nigeria-eligible jobs
+  ranked by CV-skill overlap; one click adds detected skills to your niche.
+  Analysis is dictionary/keyword-based on this static page, not a live LLM,
+  and suggested CV additions are marked "[keep only if true]".
+- **Profile picture** — images only (PNG/JPG/JPEG/WebP/GIF, ≤5MB, other
+  files rejected), resized in the browser to a small avatar shown in the
+  sidebar/profile.
 - **Interviews** — likely questions and talking angles per saved role
 - **Reports** — application funnel, feed by skill/source/eligibility
 
@@ -119,6 +134,11 @@ mode exactly as before (banner: "Team accounts not connected yet").
    [`supabase-setup.sql`](supabase-setup.sql), and click **Run**. This
    creates the `profiles` and `applications` tables with Row Level
    Security, so every member can only access their own rows.
+   **Existing projects** (set up before CV upload existed) must also run
+   [`supabase-cv-setup.sql`](supabase-cv-setup.sql) once — it adds the
+   `cv_text`, `cv_filename`, `cv_updated_at` and `avatar_data` columns to
+   `profiles` (idempotent; RLS already covers them). Until it's run, the
+   site still saves profiles but warns that CV/picture can't sync.
 3. Open **Project Settings → API** and copy the **Project URL** and the
    **anon public** key into [`config.js`](config.js) (replace the two
    `PASTE_…` placeholders), then commit/push. The anon key is public by
